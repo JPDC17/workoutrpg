@@ -21,11 +21,12 @@ function defaultHero() {
 // rawStorage: string written to storage exactly as given
 // seed:       passed to setSeed() after load
 // viewport:   { width, height }, overrides the phone's size
-async function openApp({ state, rawStorage, seed, viewport } = {}) {
+// timezoneId: e.g. 'Europe/London', pins the browser's local time zone
+async function openApp({ state, rawStorage, seed, viewport, timezoneId } = {}) {
   const stored = rawStorage !== undefined ? rawStorage : JSON.stringify({ hero: defaultHero(), ...state });
   const browser = await chromium.launch();
   browsers.push(browser);
-  const context = await browser.newContext({ ...devices['iPhone 13'], ...(viewport && { viewport }) });
+  const context = await browser.newContext({ ...devices['iPhone 13'], ...(viewport && { viewport }), ...(timezoneId && { timezoneId }) });
   // The app must work offline (web fonts are optional), so tests never touch the network.
   // Only the app itself is served.
   await context.route(/^https?:/, route => route.request().url() === APP_URL
