@@ -148,6 +148,11 @@
   .add-day { display: flex; gap: 8px; }
   .add-day input { flex: 1; }
 
+  #backupNotice { display: flex; gap: 8px; margin-bottom: 8px; }
+  #backupNotice:empty { display: none; }
+  #backupNotice .btn { border-color: var(--gold); }
+  #backupNotice .open { flex: 1; min-width: 0; color: var(--gold); }
+
   /* Hero strip */
   #heroStrip { margin-bottom: 14px; padding: 10px 12px; }
   .hero-row { display: flex; align-items: baseline; gap: 10px; }
@@ -309,10 +314,12 @@
     animation: dmgFloat .35s ease-out forwards;
   }
   .dmg-float.crit { color: var(--rare); font-size: 28px; }
+  .dmg-float.nil { color: var(--muted); font-size: 18px; }
   @keyframes dmgFloat { from { transform: translateY(8px); } to { transform: translateY(-28px); opacity: 0; } }
   .shake { animation: shake .3s linear; }
   @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
   .run-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .run-actions .clear { margin-top: 28px; min-height: 52px; } /* set apart, so it isn't tapped by mistake */
 
   /* Chronicle and Settings */
   #chronicle .card, #settings .card { margin-bottom: 12px; padding: 6px 12px 12px; }
@@ -376,6 +383,7 @@
   <section id="firstRun" hidden></section>
   <section id="tab-dungeons">
     <div id="dungeonList">
+      <div id="backupNotice"></div>
       <div id="heroStrip" class="card"></div>
       <div id="bountyStrip"></div>
       <h2>Dungeons</h2>
@@ -796,7 +804,8 @@ function cleanState(raw) {
       lastPreset: count(settings.lastPreset) || 90,
       lastBackup: text(settings.lastBackup),
       snoozeUntil: text(settings.snoozeUntil),
-      importedKeys: list(settings.importedKeys).filter(k => typeof k === "string")
+      importedKeys: list(settings.importedKeys).filter(k => typeof k === "string"),
+      openRun: text(settings.openRun)                      // the day whose run screen is open
     }
   };
 }
@@ -950,23 +959,23 @@ function toggleDay(i) {
   save(); renderDungeons();
 }
 
-// Dungeon run (which day is open, and which cards are unfolded, are not saved)
+// Dungeon run. The open day is also kept in settings, so a reload comes back to it; unfolded cards are not.
 let runDayId = null;
 const openCards = new Set(), openPlans = new Set();
 
 function openRun(dayIndex) {
   ensureWeek(new Date());
   results = null;
-  runDayId = state.plan[dayIndex].id;
+  runDayId = state.settings.openRun = state.plan[dayIndex].id;
   openCards.clear();
   openPlans.clear();
-  renderDungeons();
+  save(); renderDungeons();
   window.scrollTo(0, 0);
 }
 
 function closeRun() {
-  runDayId = null;
-  renderDungeons();
+  runDayId = state.settings.openRun = null;
+  save(); renderDungeons();
   window.scrollTo(0, 0);
 }
 
@@ -980,7 +989,7 @@ function abandonRun(dayIndex) {
   const day = state.plan[dayIndex];
   if (!day.session) { toast("No sets to clear yet."); return; }
   if (!confirm("Clear the sets you've entered for " + day.name + "? Nothing will be saved to the Chronicle.")) return;
-  day.session = null;
+  day.session = state.settings.openRun = null;
   save(); renderDungeons();
 }
 
@@ -1042,7 +1051,10 @@ function rowsFor(day, ex) {
 
 function editableSets(dayIndex, exId) {
   const day = state.plan[dayIndex], ex = findEx(dayIndex, exId);
-  if (!day.session) day.session = { started: new Date().toISOString(), omen: omenFor(day, todayStr()).id, swiftRests: 0, sets: {} };
+  if (!day.session) {
+    day.session = { started: new Date().toISOString(), omen: omenFor(day, todayStr()).id, swiftRests: 0, sets: {} };
+    state.settings.openRun = day.id; // again, in case the run was abandoned and is being redone
+  }
   const rows = day.session.sets[exId] || (day.session.sets[exId] = []);
   while (rows.length < ex.sets) rows.push(emptySet());
   return rows;
@@ -1089,7 +1101,8 @@ function toggleDone(dayIndex, exId, n) {
   save(); renderDungeons(); keepInView(exId);
   if (set.done) {
     const after = monsterState(day, ex), crit = after.crits[n];
-    hitEffects(exId, before, after, setVolume(ex.type, set), crit);
+    // Sets beyond the target deal no damage
+    hitEffects(exId, before, after, n < ex.sets ? setVolume(ex.type, set) : 0, crit);
     toast(crit ? "New PR on " + ex.name + "!" : questNews || "Set " + (n + 1) + " done.");
   }
   // Last, so the rest never holds up the tick's feedback
@@ -1394,7 +1407,7 @@ function clearDungeon(dayIndex) {
     const n = b.paid ? b.target : Math.min(b.progress, b.target);
     return { name: bountyName(b), count: bountyCount(b, n), done: n >= b.target };
   });
-  runDayId = null;
+  runDayId = state.settings.openRun = null;
   save(); renderDungeons();
   window.scrollTo(0, 0);
 }
@@ -1932,7 +1945,8 @@ function importFile(json) {
   } catch (e) {}
   if (backup) {
     state = backup;
-    runDayId = null; results = null; heroPick = null; lastTick = null;
+    runDayId = state.settings.openRun = null;
+    results = null; heroPick = null; lastTick = null;
     finishImport();
     return { added: 0 };
   }
@@ -2234,11 +2248,29 @@ function renderChronicle() {
 const BACKUP_EVERY_DAYS = 7, SNOOZE_DAYS = 3;
 let settingsNote = ""; // the result of the last sync or import
 
+// Due when there is something to lose, no snooze is running and the last export is over a week old
+function backupDue() {
+  const { lastBackup, snoozeUntil } = state.settings;
+  return (state.log.length > 0 || state.bodyweight.length > 0) && !(snoozeUntil && Date.now() < Date.parse(snoozeUntil)) &&
+    (!lastBackup || Date.now() - Date.parse(lastBackup) > BACKUP_EVERY_DAYS * DAY_MS);
+}
+
+// The same reminder, small, at the top of the Dungeons tab
+function renderBackupNotice() {
+  el("backupNotice").innerHTML = backupDue() ? `
+    <button type="button" class="btn open" onclick="showBackup()">Backup due &middot; save a copy</button>
+    <button type="button" class="btn" onclick="snoozeBackup()">Later</button>` : "";
+}
+
+function showBackup() {
+  setTab("chronicle");
+  el("settings").scrollIntoView();
+}
+
 function renderSettings() {
-  const { lastBackup, snoozeUntil, autoRecovery } = state.settings;
+  const { lastBackup, autoRecovery } = state.settings;
   const now = Date.now(), last = lastBackup ? Date.parse(lastBackup) : null;
-  const due = (state.log.length || state.bodyweight.length) && !(snoozeUntil && now < Date.parse(snoozeUntil)) &&
-    (!last || now - last > BACKUP_EVERY_DAYS * DAY_MS);
+  const due = backupDue();
   const banner = due ? `
     <div id="backupBanner">
       <p>${last ? `It's been ${Math.floor((now - last) / DAY_MS)} days since your last backup.` : "You haven't backed up yet. Your hero is only saved in this browser."} Export a copy to keep your workouts safe.</p>
@@ -2261,7 +2293,7 @@ function renderSettings() {
 
 function snoozeBackup() {
   state.settings.snoozeUntil = new Date(Date.now() + SNOOZE_DAYS * DAY_MS).toISOString();
-  save(); renderSettings();
+  save(); renderSettings(); renderBackupNotice();
 }
 
 function exportData() {
@@ -2273,7 +2305,7 @@ function exportData() {
   a.download = "workout-rpg-" + todayStr() + ".json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000); // releasing it straight away can cancel the download in some browsers
-  save(); renderSettings();
+  save(); renderSettings(); renderBackupNotice();
 }
 
 // Shows the result of a sync or import, as a banner and under the buttons
@@ -2353,6 +2385,7 @@ function beginHero() {
 
 // Redraws the Dungeons tab: the list, or the run or results screen that is open over it
 function renderDungeons() {
+  renderBackupNotice();
   renderHeroStrip();
   el("days").innerHTML = state.plan.length
     ? state.plan.map(renderDungeonCard).join("")
@@ -2560,8 +2593,8 @@ function renderRun() {
       ${day.exercises.length ? "" : '<div class="card"><p class="muted">No monsters here yet. Add one below.</p></div>'}
       <div class="run-actions">
         <button type="button" class="btn" onclick="openLibrary('add', ${i})">+ Add monster</button>
-        <button type="button" class="btn primary" onclick="clearDungeon(${i})">Clear dungeon</button>
         <button type="button" class="btn danger" onclick="abandonRun(${i})">Abandon run</button>
+        <button type="button" class="btn primary clear" onclick="clearDungeon(${i})">Clear dungeon</button>
       </div>
     </div>`;
 }
@@ -2643,8 +2676,8 @@ function hitEffects(exId, before, after, volume, crit) {
   bar.style.width = hpLeft(after) + "%";
 
   const float = document.createElement("span");
-  float.className = "dmg-float" + (crit ? " crit" : "");
-  float.textContent = (crit ? "CRIT " : "") + fmtNum(volume);
+  float.className = "dmg-float" + (crit ? " crit" : volume ? "" : " nil");
+  float.textContent = volume ? (crit ? "CRIT " : "") + fmtNum(volume) : crit ? "CRIT" : "+0";
   float.addEventListener("animationend", () => float.remove());
   setTimeout(() => float.remove(), 450); // in case the animation never runs
   card.querySelector(".hp-row").append(float);
@@ -2797,6 +2830,7 @@ function setTab(name) {
     if (on) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   }
+  if (name === "dungeons") renderBackupNotice();
   if (name === "hero") renderHero();
   if (name === "quests") { ensureWeek(new Date()); renderQuests(); }
   if (name === "chronicle") renderChronicle();
@@ -2824,6 +2858,8 @@ document.addEventListener("visibilitychange", () => {
   if (!el("tab-quests").hidden) renderQuests();
 });
 ensureWeek(new Date());
+// A run that was open when the page was closed or reloaded opens again
+if (state.hero && state.plan.some(d => d.id === state.settings.openRun)) runDayId = state.settings.openRun;
 renderDungeons();
 renderRecovery();
 setTab("dungeons");

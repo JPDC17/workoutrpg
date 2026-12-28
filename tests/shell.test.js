@@ -50,7 +50,7 @@ test('cleanState defaults and repairs every field', async () => {
       version: '1.0', hero: null, plan: [], log: [], bodyweight: [], gold: 0, bonusXp: 0, inventory: [],
       equipped: noGear,
       quests: { weekStart: '', bounties: [], missedDungeonWeeks: 0 },
-      settings: { autoRecovery: true, lastPreset: 90, lastBackup: null, snoozeUntil: null, importedKeys: [] }
+      settings: { autoRecovery: true, lastPreset: 90, lastBackup: null, snoozeUntil: null, importedKeys: [], openRun: null }
     });
   }
   assert.deepEqual([fixed.gold, fixed.bonusXp, fixed.plan, fixed.log, 'junk' in fixed], [0, 0, [], [], false]);

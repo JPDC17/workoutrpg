@@ -124,9 +124,10 @@ test('Light day toggle persists on the day', async () => {
   assert.equal(await page.getAttribute('#lightBtn', 'aria-pressed'), 'false');
   await page.click('#lightBtn');
   assert.equal(await page.getAttribute('#lightBtn', 'aria-pressed'), 'true');
-  await page.reload();
+  await page.reload();                                 // the run that was open comes back
+  assert.ok(await page.isVisible('#run'));
+  assert.equal(await page.getAttribute('#lightBtn', 'aria-pressed'), 'true');
   assert.equal(await page.locator('.light-badge').count(), 1);
-  await page.click('text=Enter dungeon');
   await page.click('#lightBtn');
   assert.equal(await page.evaluate(() => state.plan[0].light), false);
   assert.deepEqual(errors, []);
@@ -137,8 +138,7 @@ test('session survives reload; Abandon run clears it after confirm', async () =>
   const { browser, page, errors } = await openRunScreen();
   await openCard(page, 'Bench Press');
   await tick(page, 'Bench Press', 1);
-  await page.reload();
-  await page.click('text=Enter dungeon');
+  await page.reload();                                 // the run that was open comes back
   await openCard(page, 'Bench Press');
   assert.equal(await page.inputValue(`${monster('Bench Press')} [aria-label="Set 1 weight"]`), '185');
   page.once('dialog', d => d.dismiss());
