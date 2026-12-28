@@ -1,0 +1,27 @@
+# Notes for Claude
+
+Workout RPG is a dark-fantasy dungeon game that tracks real workouts.
+Design: `docs/superpowers/specs/2026-12-28-workoutrpg-design.md`. Tests: `node --test tests/*.test.js`
+(Playwright is preinstalled; never run `playwright install`).
+
+## Constraints
+
+- One file `index.html`, plain HTML/CSS/JS, no build step, no frameworks, no external JS. It must work offline; fonts are optional.
+- `APP_VERSION` in `index.html` started at `"1.0"` and is shown in the footer as `Workout RPG - Version 1.0`. Every later change bumps it by 0.1.
+- Phone first: portrait, 320-430 px wide, no sideways scrolling, tap targets at least 44 px.
+- Dark theme only. Palette: background `#0E0C0B`, cards `#1B1816`, blood red `#8E1B12`, ember `#C8462B`, gold `#C9A04A`, parchment text `#E8DCC0`. Rarity colours: common parchment-grey, magic `#6E8FE0`, rare `#E8C14A`, legendary `#E8742A`. Muscle groups: Push ember, Pull pale blue-grey, Legs moss green, Core blood red, Cardio gold.
+- Fonts: headings Cinzel (fallback `Georgia, serif`); body and numbers Barlow (fallback system sans).
+- Icons are inline SVG drawn by hand. No emoji in the UI.
+- All content is original: no names, characters, art or wording from Diablo or any other game.
+- Adding exercises is by tapping only; search is optional.
+- Storage: a single localStorage key, `workoutRpg`. The old app's keys `workoutPlan`, `workoutLog` and `workoutBodyweight` are read only, never written. Everything loaded or imported is cleaned first.
+- Every random roll goes through `rng()` so tests can seed it.
+
+## Speed rules (in the gym)
+
+- One-tap set logging stays as in the old app (tick, and an empty tick fills last time's numbers).
+- Tick feedback starts within ~100 ms. Every effect lasts under 400 ms, uses CSS only and never blocks input.
+- No modal pop-ups during a run. Level-ups, loot and quest completions wait for the results screen; mid-run they appear only as a 1-second banner.
+- Auto-recovery: ticking a set starts the rest timer with the last-used preset. On by default, can be switched off in the recovery bar.
+- Works one-handed; the run screen keeps the current monster in view after each tick.
+- The page opens and is usable in under a second on a mid-range phone; no heavy images (SVG and CSS only).

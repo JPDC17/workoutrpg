@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Workout RPG</title>
+<meta name="theme-color" content="#0E0C0B">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Loaded without blocking the page: the app must open quickly and work offline. -->
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0E0C0B; --card: #1B1816; --blood: #8E1B12; --ember: #C8462B; --gold: #C9A04A; --text: #E8DCC0;
+    --muted: #A89E88; --line: rgba(201, 160, 74, .35);
+    --common: #B8AE9A; --magic: #6E8FE0; --rare: #E8C14A; --legendary: #E8742A;
+    --push: #C8462B; --pull: #A9B8C9; --legs: #7C9153; --core: #8E1B12; --cardio: #C9A04A;
+    --head: "Cinzel", Georgia, serif;
+    --body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --tabs-h: 60px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+  body { margin: 0; min-height: 100vh; color: var(--text); font: 16px/1.45 var(--body); }
+  /* Stone background: grain gradient plus a vignette */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(ellipse at 50% 35%, transparent 45%, rgba(0, 0, 0, .7) 100%),
+      repeating-linear-gradient(115deg, rgba(232, 220, 192, .015) 0 2px, transparent 2px 7px),
+      linear-gradient(180deg, #17130F, var(--bg) 60%);
+  }
+  h1, h2, h3 { font-family: var(--head); color: var(--gold); margin: 0 0 8px; letter-spacing: .04em; }
+  h2 { font-size: 22px; }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  main { max-width: 480px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 12px 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-wrap: anywhere; }
+  .muted { color: var(--muted); margin: 0; }
+  footer {
+    text-align: center; color: var(--muted); font-size: 13px;
+    padding: 8px 12px calc(var(--tabs-h) + 24px + env(safe-area-inset-bottom));
+  }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; }
+  nav.tabs {
+    display: flex; background: var(--card); border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav.tabs button {
+    flex: 1; min-width: 0; height: var(--tabs-h); background: none; border: 0; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px;
+  }
+  nav.tabs button[aria-current="page"] { color: var(--gold); box-shadow: inset 0 2px 0 var(--ember); }
+  nav.tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  /* One second banner: never takes focus or blocks a tap */
+  #toast {
+    position: fixed; left: 50%; bottom: calc(var(--tabs-h) + 56px + env(safe-area-inset-bottom)); z-index: 20;
+    transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px);
+    background: var(--blood); border: 1px solid var(--gold); border-radius: 8px; padding: 8px 14px;
+    font-weight: 600; text-align: center; pointer-events: none;
+    visibility: hidden; opacity: 0; transition: opacity .15s, visibility .15s;
+  }
+  /* Only fade visibility on the way out, so the banner is there on the very first frame */
+  #toast.show { visibility: visible; opacity: 1; transition: opacity .15s; }
+</style>
+</head>
+<body>
+
+<main>
+  <section id="tab-dungeons">
+    <h2>Dungeons</h2>
+    <div class="card"><p class="muted">No dungeons yet.</p></div>
+  </section>
+  <section id="tab-quests" hidden>
+    <h2>Quests</h2>
+    <div class="card"><p class="muted">No quests yet.</p></div>
+  </section>
+  <section id="tab-hero" hidden>
+    <h2>Hero</h2>
+    <div class="card"><p class="muted">Your hero is resting.</p></div>
+  </section>
+  <section id="tab-chronicle" hidden>
+    <h2>Chronicle</h2>
+    <div class="card"><p class="muted">Nothing has been written yet.</p></div>
+  </section>
+</main>
+<footer></footer>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div class="bottom">
+  <div id="recovery" hidden></div>
+  <nav class="tabs">
+    <button type="button" data-tab="dungeons">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V11a8 8 0 0 1 16 0v10M2 21h20M9 21v-9a3 3 0 0 1 6 0v9M12 10v11"/></svg>
+      <span>Dungeons</span>
+    </button>
+    <button type="button" data-tab="quests">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h12a2 2 0 0 1 0 4h-2M7 4a2 2 0 0 0-2 2v12a2 2 0 0 1-2 2h11a3 3 0 0 0 3-3V6a2 2 0 0 1 2-2M9 9h5M9 13h5"/></svg>
+      <span>Quests</span>
+    </button>
+    <button type="button" data-tab="hero">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21v-9a7 7 0 0 1 14 0v9l-4-2v-5H9v5zM12 5v9M5 9 2 4M19 9l3-5"/></svg>
+      <span>Hero</span>
+    </button>
+    <button type="button" data-tab="chronicle">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C10 4 6 4 3 5v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1zM12 6v14"/></svg>
+      <span>Chronicle</span>
+    </button>
+  </nav>
+</div>
+
+<script>
+const APP_VERSION = "1.0";
+const STORAGE_KEY = "workoutRpg";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// ---------- Small helpers ----------
+function el(id) { return document.getElementById(id); }
+function uid() { return "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function num(v) { const n = parseFloat(v); return isNaN(n) ? null : n; }
+function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function todayStr() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+function fmtDate(iso) {
+  return new Date(iso).toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" });
+}
+function fmtDay(ymd) { // "2026-11-06" as a local date
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function categoryOf(name) {
+  for (const cat in LIBRARY) if (LIBRARY[cat].includes(name)) return cat;
+  return "Custom";
+}
+// "Push - Chest" -> "push" (used for the colour of each muscle group)
+function groupOf(category) {
+  const g = String(category || "").split(" ")[0];
+  return GROUPS.includes(g) ? g.toLowerCase() : "custom";
+}
+function isCardio(name) { return categoryOf(name).startsWith("Cardio"); }
+function defaultType(name) { return TIME_EXERCISES.includes(name) ? "time" : REPS_EXERCISES.includes(name) ? "reps" : "weight"; }
+function defaultTime(name) { return isCardio(name) ? [1200, 1800] : [30, 60]; } // seconds
+
+// Seconds from "90", "1:30" etc.
+function parseTime(v) {
+  const s = String(v ?? "").trim();
+  const m = s.match(/^(\d+):(\d{1,2})$/);
+  const n = m ? Number(m[1]) * 60 + Number(m[2]) : num(s);
+  return n > 0 ? Math.round(n) : null;
+}
+// 45 -> "45s", 90 -> "1:30", 1200 -> "20 min"
+function fmtDur(sec) {
+  if (sec < 60) return sec + "s";
+  if (sec >= 600 && sec % 60 === 0) return sec / 60 + " min";
+  return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const t = el("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1000);
+}
+
+// Every random roll goes through rng(), so tests can seed it.
+let random = Math.random;
+function rng() { return random(); }
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function setSeed(n) { random = n == null ? Math.random : mulberry32(n); }
+
+// ---------- Exercise library ----------
+const LIBRARY = {
+  "Push - Chest": ["Bench Press", "Incline Bench Press", "Decline Bench Press", "Dumbbell Press", "Incline Dumbbell Press", "Decline Dumbbell Press", "Machine Chest Press", "Smith Machine Bench Press", "Chest Fly", "Incline Dumbbell Fly", "Pec Deck", "Cable Crossover", "Low-to-High Cable Fly", "Push-Ups", "Incline Push-Ups", "Decline Push-Ups", "Dips (Chest)", "Landmine Press", "Svend Press"],
+  "Push - Shoulders": ["Overhead Press", "Seated Barbell Press", "Dumbbell Shoulder Press", "Machine Shoulder Press", "Arnold Press", "Push Press", "Lateral Raise", "Cable Lateral Raise", "Machine Lateral Raise", "Front Raise", "Plate Front Raise", "Upright Row", "Pike Push-Ups", "Handstand Push-Ups"],
+  "Push - Triceps": ["Tricep Pushdown", "Rope Pushdown", "Single-Arm Cable Pushdown", "Skull Crushers", "Dumbbell Skull Crushers", "Overhead Tricep Extension", "Cable Overhead Extension", "Close-Grip Bench Press", "JM Press", "Dips (Triceps)", "Bench Dips", "Diamond Push-Ups", "Kickbacks"],
+  "Pull - Back": ["Deadlift", "Rack Pull", "Pull-Ups", "Chin-Ups", "Neutral-Grip Pull-Ups", "Assisted Pull-Ups", "Lat Pulldown", "Close-Grip Lat Pulldown", "Straight-Arm Pulldown", "Barbell Row", "Pendlay Row", "Dumbbell Row", "Chest-Supported Row", "Seated Cable Row", "T-Bar Row", "Machine Row", "Meadows Row", "Inverted Row", "Back Extension"],
+  "Pull - Rear Delts / Traps": ["Face Pulls", "Reverse Fly", "Reverse Pec Deck", "Cable Rear Delt Fly", "Barbell Shrugs", "Dumbbell Shrugs", "Farmer's Carry"],
+  "Pull - Biceps": ["Barbell Curl", "EZ-Bar Curl", "Dumbbell Curl", "Alternating Dumbbell Curl", "Hammer Curl", "Incline Dumbbell Curl", "Preacher Curl", "Spider Curl", "Cable Curl", "Bayesian Cable Curl", "Concentration Curl", "Reverse Curl"],
+  "Pull - Forearms / Grip": ["Wrist Curl", "Reverse Wrist Curl", "Dead Hang", "Plate Pinch", "Wrist Roller"],
+  "Legs - Quads": ["Squat", "Front Squat", "Goblet Squat", "Hack Squat", "Smith Machine Squat", "Leg Press", "Lunges", "Walking Lunges", "Reverse Lunges", "Bulgarian Split Squat", "Step-Ups", "Leg Extension", "Sissy Squat", "Wall Sit"],
+  "Legs - Hamstrings / Glutes": ["Romanian Deadlift", "Stiff-Leg Deadlift", "Sumo Deadlift", "Single-Leg Romanian Deadlift", "Lying Leg Curl", "Seated Leg Curl", "Nordic Curl", "Hip Thrust", "Glute Bridge", "Cable Kickback", "Cable Pull-Through", "Good Mornings", "Kettlebell Swing"],
+  "Legs - Adductors / Abductors": ["Hip Adduction Machine", "Hip Abduction Machine", "Copenhagen Plank", "Banded Lateral Walk"],
+  "Legs - Calves": ["Standing Calf Raise", "Seated Calf Raise", "Leg Press Calf Raise", "Single-Leg Calf Raise", "Tibialis Raise"],
+  "Core": ["Plank", "Side Plank", "Crunches", "Bicycle Crunch", "Hanging Leg Raise", "Hanging Knee Raise", "Lying Leg Raise", "Russian Twist", "Cable Crunch", "Ab Wheel", "Dead Bug", "Bird Dog", "Mountain Climbers", "Pallof Press", "Cable Woodchopper", "V-Ups", "Hollow Body Hold", "Sit-Ups"],
+  "Cardio / Conditioning": ["Treadmill", "Incline Walk", "Stationary Bike", "Rowing Machine", "Stair Climber", "Elliptical", "Jump Rope", "Burpees", "Sled Push", "Battle Ropes", "Box Jumps"]
+};
+const GROUPS = ["Push", "Pull", "Legs", "Core", "Cardio"];
+// How each exercise is tracked: weight × reps, reps only (bodyweight), or time (holds and cardio).
+// Library exercises start with a sensible type; it can be changed per exercise under "Tracks".
+const TRACK_TYPES = { weight: "Weight \u00d7 reps", reps: "Reps only", time: "Time" };
+const TIME_EXERCISES = ["Plank", "Side Plank", "Hollow Body Hold", "Wall Sit", "Dead Hang", "Copenhagen Plank",
+  "Treadmill", "Incline Walk", "Stationary Bike", "Rowing Machine", "Stair Climber", "Elliptical", "Jump Rope", "Battle Ropes"];
+const REPS_EXERCISES = ["Push-Ups", "Incline Push-Ups", "Decline Push-Ups", "Dips (Chest)", "Pike Push-Ups", "Handstand Push-Ups",
+  "Dips (Triceps)", "Bench Dips", "Diamond Push-Ups", "Pull-Ups", "Chin-Ups", "Neutral-Grip Pull-Ups", "Inverted Row",
+  "Back Extension", "Sissy Squat", "Nordic Curl", "Glute Bridge", "Banded Lateral Walk", "Crunches", "Bicycle Crunch",
+  "Hanging Leg Raise", "Hanging Knee Raise", "Lying Leg Raise", "Russian Twist", "Ab Wheel", "Dead Bug", "Bird Dog",
+  "Mountain Climbers", "V-Ups", "Sit-Ups", "Burpees", "Box Jumps"];
+const TIME_OPTIONS = [10, 15, 20, 30, 40, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 420, 480, 600, 720, 900, 1200, 1500, 1800, 2400, 2700, 3600];
+const EFFORT_OPTIONS = ["RIR 0", "RIR 1", "RIR 2", "RIR 3", "RIR 4", "RPE 6", "RPE 7", "RPE 7.5", "RPE 8", "RPE 8.5", "RPE 9", "RPE 9.5", "RPE 10"];
+
+// ---------- State and storage ----------
+// Everything that is loaded is cleaned first, so old or broken data can't stop the page loading.
+const ARCHETYPES = ["warden", "reaver", "hexblade"];
+const SLOTS = ["weapon", "helm", "chest", "gloves", "boots", "amulet", "ring"];
+
+function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
+function list(v) { return Array.isArray(v) ? v : []; }
+function count(v) { const n = num(v); return Number.isFinite(n) && n > 0 ? n : 0; }
+function text(v) { return typeof v === "string" && v ? v : null; }
+
+function cleanHero(h) {
+  if (!isObj(h) || !text(h.name)) return null;
+  return {
+    name: h.name,
+    archetype: ARCHETYPES.includes(h.archetype) ? h.archetype : ARCHETYPES[0],
+    createdAt: text(h.createdAt) || new Date().toISOString()
+  };
+}
+
+function cleanState(raw) {
+  const s = isObj(raw) ? raw : {};
+  const equipped = isObj(s.equipped) ? s.equipped : {};
+  const quests = isObj(s.quests) ? s.quests : {};
+  const settings = isObj(s.settings) ? s.settings : {};
+  return {
+    version: APP_VERSION,
+    hero: cleanHero(s.hero),
+    plan: list(s.plan),
+    log: list(s.log),
+    bodyweight: list(s.bodyweight),
+    gold: count(s.gold),
+    bonusXp: count(s.bonusXp),
+    inventory: list(s.inventory),
+    equipped: Object.fromEntries(SLOTS.map(slot => [slot, text(equipped[slot])])),
+    quests: {
+      weekStart: text(quests.weekStart) || "",
+      bounties: list(quests.bounties),
+      missedDungeonWeeks: count(quests.missedDungeonWeeks)
+    },
+    settings: {
+      autoRecovery: settings.autoRecovery !== false,
+      lastPreset: count(settings.lastPreset) || 90,
+      lastBackup: text(settings.lastBackup),
+      snoozeUntil: text(settings.snoozeUntil),
+      importedKeys: list(settings.importedKeys).filter(k => typeof k === "string")
+    }
+  };
+}
+
+function loadState() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) {}
+  return cleanState(raw);
+}
+
+let state = loadState();
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    toast("Could not save in this browser");
+  }
+}
+
+// ---------- Rendering ----------
+function setTab(name) {
+  for (const b of document.querySelectorAll("nav.tabs button")) {
+    const on = b.dataset.tab === name;
+    el("tab-" + b.dataset.tab).hidden = !on;
+    if (on) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
+  window.scrollTo(0, 0);
+}
+
+// ---------- Start-up ----------
+for (const b of document.querySelectorAll("nav.tabs button")) b.addEventListener("click", () => setTab(b.dataset.tab));
+document.querySelector("footer").textContent = "Workout RPG - Version " + APP_VERSION;
+setTab("dungeons");
+</script>
+</body>
+</html>
