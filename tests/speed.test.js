@@ -167,14 +167,18 @@ test('page is interactive in under 1s with 200 log entries', async () => {
   await browser.close();
 });
 
-test('the damage float shows within 100 ms of the tick with 200 log entries, bounties and an omen', async t => {
+// Ticks 8 sets on a busy run; returns the time from each tap to the next painted frame with the damage float.
+// throttle: CPU slow-down factor, applied only to the ticking
+async function tickTimes(entries, throttle = 1) {
   const names = ['Bench Press', 'Squat', 'Deadlift', 'Overhead Press', 'Barbell Row', 'Plank'];
   const days = ['d1', 'd2', 'd3', 'd4'].map(id => ({ id, name: id, exercises: names.map((name, k) => ({ id: id + k, name, sets: 4 })) }));
   days[0].session = { started: new Date().toISOString(), omen: 'blood-moon', sets: {} };
-  const { browser, page, errors } = await openApp({ quests: true, state: { plan: days, log: history(200) } });
+  const { browser, page, errors } = await openApp({ quests: true, state: { plan: days, log: history(entries) } });
   await page.click('text=Enter dungeon >> nth=0');
   for (const name of names) await openCard(page, name);
   assert.equal(await page.evaluate(() => [state.quests.bounties.length, runOmen(state.plan[0]).id].join()), '3,blood-moon');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
   const times = await page.evaluate(async () => {
     const out = [];
     for (let n = 0; n < 8; n++) {
@@ -190,10 +194,23 @@ test('the damage float shows within 100 ms of the tick with 200 log entries, bou
     }
     return out;
   });
-  t.diagnostic('tick to float (ms): ' + times.map(v => v.toFixed(1)).join(', '));
-  assert.ok(Math.max(...times) <= 100, times.join(', '));
   assert.deepEqual(errors, []);
   await browser.close();
+  return times;
+}
+
+for (const entries of [200, 1000]) {
+  test(`the damage float shows within 100 ms of the tick with ${entries} log entries, bounties and an omen`, async t => {
+    const times = await tickTimes(entries);
+    t.diagnostic('tick to float (ms): ' + times.map(v => v.toFixed(1)).join(', '));
+    assert.ok(Math.max(...times) <= 100, times.join(', '));
+  });
+}
+
+// Reported only: a slow phone's speed depends too much on the machine running the tests
+test('tick latency with 1000 log entries on a 4x throttled CPU (report only)', async t => {
+  const times = await tickTimes(1000, 4);
+  t.diagnostic('4x throttled tick to float (ms): ' + times.map(v => v.toFixed(1)).join(', '));
 });
 
 test('no emoji characters in the rendered UI text', async () => {

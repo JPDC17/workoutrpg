@@ -833,6 +833,22 @@ function save() {
   }
 }
 
+// ---------- History cache ----------
+// Everything worked out from the whole log is kept until the log changes, so a tick doesn't rescan years of workouts.
+// logChanged() is called wherever the log is edited; a new log array (import, reset) starts empty by itself.
+let logVersion = 0;
+const logCache = new WeakMap();
+function logChanged() { logVersion++; }
+function fromLog(log, key, make) {
+  let cache = logCache.get(log);
+  if (!cache || cache.version !== logVersion || cache.length !== log.length) {
+    cache = { version: logVersion, length: log.length, values: new Map() };
+    logCache.set(log, cache);
+  }
+  if (!cache.values.has(key)) cache.values.set(key, make());
+  return cache.values.get(key);
+}
+
 // ---------- Workout core ----------
 // History, PRs and hints
 function e1rm(weight, reps) { return weight * (1 + reps / 30); } // estimated one-rep max (Epley)
@@ -846,16 +862,20 @@ function forType(type, s) {
 }
 
 // Most recent logged session for an exercise, among the entries that pass `wanted`
-function lastSession(name, wanted = () => true) {
-  for (const entry of state.log.filter(wanted)) {
+function lastSession(name) { return fromLog(state.log, "last|" + name, () => findSession(name, state.log)); }
+
+function findSession(name, entries) {
+  for (const entry of entries) {
     const ex = entry.exercises.find(e => e.name === name && e.sets.some(hasData));
     if (ex) return { date: entry.date, sets: ex.sets.filter(hasData) };
   }
   return null;
 }
 
-// Best set ever logged for an exercise
-function bestSoFar(name) {
+// Best set ever logged for an exercise. A copy, as callers add today's sets to it.
+function bestSoFar(name) { return { ...fromLog(state.log, "best|" + name, () => findBest(name)) }; }
+
+function findBest(name) {
   const best = { e1rm: 0, reps: 0, time: 0, any: false };
   for (const entry of state.log) for (const ex of entry.exercises) {
     if (ex.name !== name) continue;
@@ -1088,7 +1108,7 @@ function toggleDone(dayIndex, exId, n) {
   ensureWeek(new Date());
   const set = editableSets(dayIndex, exId)[n];
   const before = monsterState(day, ex);
-  const questsBefore = updateBounties();
+  const questsBefore = bountyCounts();
   if (set.done) {
     set.done = false;
   } else {
@@ -1104,6 +1124,10 @@ function toggleDone(dayIndex, exId, n) {
     set.done = true;
   }
   const questNews = bountyNews(questsBefore, updateBounties());
+  // A rest is counted before the save, so a tick writes to storage only once
+  lastTick = set.done ? { dayId: day.id, at: Date.now() } : null;
+  const resting = set.done && state.settings.autoRecovery;
+  if (resting) countSwiftRest();
   save(); renderDungeons(); keepInView(exId);
   if (set.done) {
     const after = monsterState(day, ex), crit = after.crits[n];
@@ -1111,9 +1135,8 @@ function toggleDone(dayIndex, exId, n) {
     hitEffects(exId, before, after, n < ex.sets ? setVolume(ex.type, set) : 0, crit);
     toast(crit ? "New PR on " + ex.name + "!" : questNews || "Set " + (n + 1) + " done.");
   }
-  // Last, so the rest never holds up the tick's feedback
-  lastTick = set.done ? { dayId: day.id, at: Date.now() } : null;
-  if (set.done && state.settings.autoRecovery) startRest(state.settings.lastPreset);
+  // Last, so the rest never holds up the tick's feedback. Still inside the tap, which iOS needs for sound.
+  if (resting) startTimer(state.settings.lastPreset);
 }
 
 function addSetRow(i, id) {
@@ -1282,7 +1305,8 @@ function setVolume(type, set) {
 function roundUp(v) { return Math.ceil(v - 1e-6) || 0; } // "|| 0": never -0
 
 // Easy days are passed over, or each light run would be 70% of the last one; if every session was light, the latest
-const baselineSession = name => lastSession(name, e => !e.light) || lastSession(name);
+const baselineSession = name =>
+  fromLog(state.log, "baseline|" + name, () => findSession(name, state.log.filter(e => !e.light))) || lastSession(name);
 
 // That session's volume over the target sets; without history (or with history in another unit), the plan
 function monsterHealth(ex, light) {
@@ -1403,6 +1427,7 @@ function clearDungeon(dayIndex) {
     id: uid(), date: new Date().toISOString(), day: day.name, dungeon: dungeonName(day), light: day.light, imported: false,
     exercises, xp: rewards.xp, gold: rewards.gold, crits: rewards.crits, loot: items.map(i => i.id)
   });
+  logChanged();
   state.gold += rewards.gold;
   const loot = addLoot(items);
   day.session = null;
@@ -1452,7 +1477,7 @@ function workoutsPerWeek(log) {
 }
 
 function weekStreak(log, now) {
-  const perWeek = workoutsPerWeek(log);
+  const perWeek = fromLog(log, "perWeek", () => workoutsPerWeek(log));
   const before = week => weekStartOf(new Date(week.getTime() - 1));
   const full = week => perWeek.get(week.getTime()) >= 3;
   let week = weekStartOf(now), streak = 0;
@@ -1473,9 +1498,16 @@ function bestStreak(log) {
 }
 
 function computeProgress(state, now = new Date()) {
+  const t = fromLog(state.log, "totals", () => logTotals(state.log));
+  const xp = state.bonusXp + t.xp;
+  return { xp, ...levelFromXp(xp), stats: { ...t.stats }, workouts: state.log.length, sets: t.sets, crits: t.crits,
+    streak: weekStreak(state.log, now), bestStreak: t.bestStreak, weekStart: weekStartOf(now) };
+}
+
+function logTotals(log) {
   const stats = { strength: 0, grip: 0, vitality: 0, endurance: 0 };
-  let xp = state.bonusXp, sets = 0, crits = 0;
-  for (const entry of state.log) {
+  let xp = 0, sets = 0, crits = 0;
+  for (const entry of log) {
     xp += entry.xp || 0;
     for (const ex of entry.exercises) {
       const logged = ex.sets.filter(hasData);
@@ -1485,13 +1517,14 @@ function computeProgress(state, now = new Date()) {
       crits += logged.filter(s => s.pr).length;
     }
   }
-  return { xp, ...levelFromXp(xp), stats, workouts: state.log.length, sets, crits, streak: weekStreak(state.log, now), bestStreak: bestStreak(state.log), weekStart: weekStartOf(now) };
+  return { xp, stats, sets, crits, bestStreak: bestStreak(log) };
 }
 
 // Fixing a mistake: what comes from the log is recomputed, what was already paid (gold, loot, bonus XP) stays
 function deleteEntry(id) {
   if (!confirm("Delete this workout from the Chronicle?")) return;
   state.log = state.log.filter(e => e.id !== id);
+  logChanged();
   save(); renderAll();
 }
 
@@ -1641,7 +1674,9 @@ function drawBounty(taken) {
   return newBounty(kind, BOUNTY_TARGETS[kind], group);
 }
 
-const weekEntries = weekStart => state.log.filter(e => localDay(weekStartOf(e.date)) === weekStart);
+// The time zone is part of the key: it decides which week an entry falls in
+const weekEntries = weekStart => fromLog(state.log, "week|" + weekStart + "|" + new Date().getTimezoneOffset(),
+  () => state.log.filter(e => localDay(weekStartOf(e.date)) === weekStart));
 
 // Misses in a row of the dungeon count, from the stored week up to the one before `week`
 function missedWeeks(week) {
@@ -1711,6 +1746,12 @@ function liveEntries(now = new Date()) {
 // Ticked sets count straight away, but a dungeon only counts once it's cleared
 function liveProgress(bounty, entries = liveEntries()) {
   return bountyProgress(bounty, bounty.kind === "dungeons" ? weekEntries(localDay(weekStartOf(new Date()))) : entries);
+}
+
+// Where each bounty stands, by id, capped at the target. Reads only.
+function bountyCounts() {
+  const entries = liveEntries();
+  return Object.fromEntries(state.quests.bounties.map(b => [b.id, b.paid ? b.target : Math.min(liveProgress(b, entries), b.target)]));
 }
 
 // Brings the stored progress up to date; returns it by bounty id, capped at the target
@@ -1886,6 +1927,7 @@ function addOldEntries(entries) {
     added++;
   }
   state.log.sort((a, b) => new Date(b.date) - new Date(a.date));
+  logChanged();
   state.settings.importedKeys = [...seen];
   return added;
 }
@@ -2079,10 +2121,10 @@ function beep() {
 // A rest started by auto-recovery or a tapped preset
 function startRest(seconds) {
   startTimer(seconds);
-  countSwiftRest();
+  if (countSwiftRest()) save();
 }
 
-// For the Swift omen: a rest started soon after a tick counts, once for that tick
+// For the Swift omen: a rest started soon after a tick counts, once for that tick. The caller saves.
 function countSwiftRest() {
   const last = lastTick;
   if (!last || Date.now() - last.at > SWIFT_MS) return;
@@ -2093,7 +2135,7 @@ function countSwiftRest() {
   const ticked = Object.values(session.sets).flat().filter(s => s.done).length;
   if (session.swiftRests >= ticked) return;
   session.swiftRests++;
-  save();
+  return true;
 }
 
 function pickPreset(seconds) {

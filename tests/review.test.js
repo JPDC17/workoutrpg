@@ -169,3 +169,32 @@ test('ranks past Act V are called Descent and the third look Hexknight; a saved 
   assert.deepEqual(errors, []);
   await browser.close();
 });
+
+test('history-derived numbers follow the Chronicle through clear, delete and import', async () => {
+  const { browser, page, errors } = await openApp({ state: { plan: [bench()], log: [past(2, '100')] } });
+  const view = () => page.evaluate(() => {
+    const p = computeProgress(state);
+    return [p.workouts, p.sets, p.xp, bestSoFar('Bench Press').e1rm.toFixed(0), lastSession('Bench Press').sets[0].weight,
+      monsterHealth(state.plan[0].exercises[0], false)];
+  });
+  assert.deepEqual(await view(), [1, 3, 10, '133', '100', 3000]);
+  // What a caller does with a best must not leak into the next answer
+  await page.evaluate(() => addToBest(bestSoFar('Bench Press'), { weight: '500', reps: '5', time: '' }));
+  assert.equal((await view())[3], '133');
+  await page.click('text=Enter dungeon');
+  await page.click(`${card('Bench Press')} .ex-title`);
+  await page.fill(`${card('Bench Press')} [aria-label="Set 1 weight"]`, '120');
+  await page.fill(`${card('Bench Press')} [aria-label="Set 1 reps"]`, '10');
+  await tick(page, 'Bench Press', 1);
+  await page.click('#run >> text=Clear dungeon');
+  const cleared = await view();
+  assert.deepEqual(cleared.filter((_, k) => k !== 2), [2, 4, '160', '120', 1200]);
+  accept(page);
+  await page.evaluate(() => deleteEntry(state.log[0].id));
+  const [workouts, sets, , best, last, health] = await view();
+  assert.deepEqual([workouts, sets, best, last, health], [1, 3, '133', '100', 3000]);
+  await page.evaluate(entry => importFile(JSON.stringify({ plan: [], log: [entry] })), { ...past(1, '150'), day: 'Old' });
+  assert.deepEqual((await view()).filter((_, k) => k !== 2), [2, 6, '200', '150', 4500]);
+  assert.deepEqual(errors, []);
+  await browser.close();
+});
