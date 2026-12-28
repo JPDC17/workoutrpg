@@ -8,6 +8,7 @@ const APP_FILE = path.join(__dirname, '..', 'index.html');
 // Served from a fake http origin: on file:// headless Chromium often loses localStorage across a reload.
 const APP_URL = 'http://app.test/index.html';
 const STORAGE_KEY = 'workoutRpg';
+const OLD_KEYS = { plan: 'workoutPlan', log: 'workoutLog', bodyweight: 'workoutBodyweight' };
 
 // A failed assertion skips the test's own browser.close(); close leftovers so the run can't hang.
 const browsers = [];
@@ -25,7 +26,8 @@ function defaultHero() {
 // clock:      a time, installs Playwright's fake clock at it before the page loads
 // quests:     omens and bounties depend on today's date and pay extra rewards, so they are
 //             switched off unless this is true
-async function openApp({ state, rawStorage, seed, viewport, timezoneId, clock, quests = false } = {}) {
+// oldApp:     { plan, log, bodyweight } stored under the old workout app's keys (strings as given)
+async function openApp({ state, rawStorage, seed, viewport, timezoneId, clock, quests = false, oldApp } = {}) {
   const stored = rawStorage !== undefined ? rawStorage : JSON.stringify({ hero: defaultHero(), ...state });
   const browser = await chromium.launch();
   browsers.push(browser);
@@ -39,11 +41,13 @@ async function openApp({ state, rawStorage, seed, viewport, timezoneId, clock, q
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   // Write storage once, before the page script runs; a reload keeps whatever the app saved.
-  await page.addInitScript(([key, value]) => {
+  const entries = [[STORAGE_KEY, stored], ...Object.entries(oldApp || {}).map(([name, value]) =>
+    [OLD_KEYS[name], typeof value === 'string' ? value : JSON.stringify(value)])];
+  await page.addInitScript(entries => {
     if (window.name === 'seeded') return;   // window.name survives a reload
-    localStorage.setItem(key, value);
+    for (const [key, value] of entries) localStorage.setItem(key, value);
     window.name = 'seeded';
-  }, [STORAGE_KEY, stored]);
+  }, entries);
   if (!quests) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
     window.omenFor = () => NO_OMEN;
     window.ensureWeek = () => false;

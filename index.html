@@ -84,6 +84,16 @@
   }
   input::placeholder { color: var(--muted); }
 
+  /* First run */
+  body.first-run main > section:not(#firstRun), body.first-run .bottom { display: none !important; }
+  #firstRun { display: flex; flex-direction: column; gap: 12px; text-align: center; }
+  #firstRun h2 { margin: 0; }
+  .archetypes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .archetypes .btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 2px; background: var(--card); }
+  .archetypes svg { width: 100%; max-width: 72px; aspect-ratio: 1; fill: var(--gold); }
+  #firstRun [aria-pressed="true"] { border-color: var(--gold); background: rgba(201, 160, 74, .18); color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+  #firstRun .card p { margin: 0 0 8px; }
+
   /* Dungeon cards */
   #days .card { margin-bottom: 12px; padding: 10px 12px 12px; }
   .day-head { display: flex; align-items: center; gap: 4px; }
@@ -329,6 +339,7 @@
 <body>
 
 <main>
+  <section id="firstRun" hidden></section>
   <section id="tab-dungeons">
     <div id="dungeonList">
       <div id="heroStrip" class="card"></div>
@@ -525,7 +536,21 @@ const EFFORT_OPTIONS = ["RIR 0", "RIR 1", "RIR 2", "RIR 3", "RIR 4", "RPE 6", "R
 
 // ---------- State and storage ----------
 // Everything that is loaded is cleaned first, so old or broken data can't stop the page loading.
-const ARCHETYPES = ["warden", "reaver", "hexblade"];
+const artSvg = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`;
+const PORTRAIT_SVG = {
+  // Closed great helm over broad shoulders
+  warden: artSvg("M12 2c4 0 6 3 6 7v7l-3 2H9l-3-2V9c0-4 2-7 6-7zM8 9v2h3v5h2v-5h3V9zM2 23c0-3 2-5 5-5l2 2h6l2-2c3 0 5 2 5 5z"),
+  // Horned helm, bare face, an axe at the shoulder
+  reaver: artSvg("M3 2c0 3 2 5 5 5 1-1 2-2 4-2s3 1 4 2c2 0 3-1 4-3 1 4-1 6-3 7v4c0 3-2 5-5 5s-5-2-5-5v-4C4 10 3 7 3 2zM9 11v2h2v-2zM13 11v2h2v-2zM2 23c1-3 4-4 7-4l3 2 3-2c2 0 3 .5 4 1.500V14l-2-1 1-3c3 0 5 2 5 5s-2 4-4 4v4z"),
+  // Deep hood, two eyes, a blade held upright
+  hexblade: artSvg("M10 1c5 2 8 6 8 11l-2 5H4l-2-5c0-5 3-9 8-11zM10 6c-3 1-4 4-4 6l2 3h4l2-3c0-2-1-5-4-6zM7.500 10l2 1.500-2 .500zM12.500 10l-2 1.500 2 .500zM1 23c1-3 3-5 6-5h6c2 0 4 2 5 5zM20 1l1.500 3v11H23v2h-2v4h-2v-4h-2v-2h1.500V4z")
+};
+// The three looks a hero can have; only the portrait and title differ
+const ARCHETYPES = {
+  warden: { title: "Warden", svg: PORTRAIT_SVG.warden },
+  reaver: { title: "Reaver", svg: PORTRAIT_SVG.reaver },
+  hexblade: { title: "Hexblade", svg: PORTRAIT_SVG.hexblade }
+};
 const SLOTS = ["weapon", "helm", "chest", "gloves", "boots", "amulet", "ring"];
 const STATS = ["strength", "grip", "vitality", "endurance"];
 const RARITIES = ["common", "magic", "rare", "legendary"];
@@ -539,7 +564,7 @@ function cleanHero(h) {
   if (!isObj(h) || !text(h.name)) return null;
   return {
     name: h.name,
-    archetype: ARCHETYPES.includes(h.archetype) ? h.archetype : ARCHETYPES[0],
+    archetype: Object.keys(ARCHETYPES).includes(h.archetype) ? h.archetype : "warden",
     createdAt: text(h.createdAt) || new Date().toISOString()
   };
 }
@@ -1433,8 +1458,9 @@ function rollRarity(crits, act, forceMagic) {
   return forceMagic && rarity === "common" ? "magic" : rarity;
 }
 
-function makeItem(rarity) {
-  const slot = pick(SLOTS);
+function makeItem(rarity) { return makeSlotItem(pick(SLOTS), rarity); }
+
+function makeSlotItem(slot, rarity) {
   const name = `${pick(LOOT_PREFIXES)} ${pick(LOOT_BASES[slot])} ${pick(LOOT_SUFFIXES)}`;
   // One bonus per tier above common
   const bonuses = Array.from({ length: RARITIES.indexOf(rarity) }, () => {
@@ -1739,6 +1765,120 @@ function campaignState(progress) {
   }
 }
 
+// ---------- Import ----------
+// The hero, the old workout app's history and save files. The old app's keys are only ever read.
+const OLD_KEYS = { plan: "workoutPlan", log: "workoutLog", bodyweight: "workoutBodyweight" };
+const FIRST_SYNC = "first-sync"; // kept among importedKeys once the plan and bodyweight have been copied
+
+function createHero(name, archetype) {
+  const hero = !state.hero && cleanHero({ name: String(name || "").trim(), archetype });
+  if (!hero) return false;
+  state.hero = hero;
+  addLoot([makeSlotItem("weapon", "common")]);
+  save(); renderAll();
+  return true;
+}
+
+// What the old app has stored on this site, or null. Data too broken to clean counts as not there.
+function readOldApp() {
+  const read = (key, clean) => {
+    try { return clean(JSON.parse(localStorage.getItem(key))); } catch (e) { return []; }
+  };
+  const old = { plan: read(OLD_KEYS.plan, cleanPlan), log: read(OLD_KEYS.log, cleanLog), bodyweight: read(OLD_KEYS.bodyweight, cleanBody) };
+  return old.plan.length || old.log.length || old.bodyweight.length ? old : null;
+}
+
+// Adds the old workouts not seen before (by date and day name). They give XP, but no gold or loot.
+function addOldEntries(entries) {
+  const seen = new Set(state.settings.importedKeys);
+  let added = 0;
+  for (const entry of entries) {
+    const key = entry.date + "|" + entry.day;
+    const sets = entry.exercises.flatMap(ex => ex.sets.filter(hasData));
+    if (seen.has(key) || !sets.length) continue;
+    seen.add(key);
+    const crits = sets.filter(s => s.pr).length;
+    state.log.push({
+      id: uid(), date: entry.date, day: entry.day, dungeon: "", light: false, imported: true,
+      exercises: entry.exercises.map(ex => ({ ...ex, damage: null, health: null, slain: null, boss: false })),
+      xp: XP.set * sets.length + XP.crit * crits + XP.clear, gold: 0, crits, loot: []
+    });
+    added++;
+  }
+  state.log.sort((a, b) => new Date(b.date) - new Date(a.date));
+  state.settings.importedKeys = [...seen];
+  return added;
+}
+
+// Adds the days that aren't in the plan yet. A run in progress is never dropped: if its day is already
+// there, without a run of its own, the run moves onto it.
+function addDays(days) {
+  const names = d => JSON.stringify([d.name, d.exercises.map(e => e.name)]);
+  const mine = state.plan.slice(), added = [];
+  for (const day of days) {
+    const twin = mine.find(d => names(d) === names(day));
+    if (!twin) added.push(day);
+    else if (day.session && !twin.session) {
+      const sets = {};
+      day.exercises.forEach((e, k) => { if (day.session.sets[e.id]) sets[twin.exercises[k].id] = day.session.sets[e.id]; });
+      twin.session = { ...day.session, sets };
+    }
+  }
+  state.plan = cleanPlan(state.plan.concat(added)); // keeps day and exercise ids unique
+}
+
+// Adds bodyweight entries for the dates that have none
+function addBodyweights(entries) {
+  const dates = new Set(state.bodyweight.map(b => b.date));
+  state.bodyweight = cleanBody(state.bodyweight.concat(entries.filter(b => !dates.has(b.date))));
+}
+
+// After anything is brought in: bounties that fit the new plan and log, then save and redraw
+function finishImport() {
+  ensureWeek(new Date());
+  updateBounties();
+  save(); renderAll();
+}
+
+// Brings in what's new from the old app; the plan and bodyweight only the first time
+function syncFromOldApp() {
+  const old = readOldApp();
+  if (!old) return { added: 0 };
+  if (!state.settings.importedKeys.includes(FIRST_SYNC)) {
+    addDays(old.plan);
+    addBodyweights(old.bodyweight);
+    state.settings.importedKeys.push(FIRST_SYNC);
+  }
+  const added = addOldEntries(old.log);
+  finishImport();
+  return { added };
+}
+
+// A file's text: this game's export replaces everything; an old-app export (a 1.0 array of days, or a
+// 2.x {plan, log, bodyweight}) is added to what's here. Returns false for anything else.
+function importFile(json) {
+  try {
+    const data = JSON.parse(json);
+    if (isObj(data) && cleanHero(data.hero) && Array.isArray(data.plan) && Array.isArray(data.log)) {
+      state = cleanState(data);
+      runDayId = null; results = null; heroPick = null;
+      finishImport();
+      return { added: 0 };
+    }
+    const old = Array.isArray(data) ? { plan: data } : isObj(data) && Array.isArray(data.plan) ? data : null;
+    const days = old ? cleanPlan(old.plan) : [], log = old ? cleanLog(old.log) : [], body = old ? cleanBody(old.bodyweight) : [];
+    if (days.length || log.length || body.length) {
+      addDays(days);
+      addBodyweights(body);
+      const added = addOldEntries(log);
+      finishImport();
+      return { added };
+    }
+  } catch (e) {}
+  toast("That file is not a workout save.");
+  return false;
+}
+
 // ---------- Ledger (bodyweight) ----------
 function addBodyweight() {
   const date = el("bwDate").value || todayStr();
@@ -1792,15 +1932,6 @@ function dungeonName(day) {
   return "The " + adj + " " + DUNGEON_PLACES[Math.floor(h / DUNGEON_ADJECTIVES.length) % DUNGEON_PLACES.length];
 }
 
-const artSvg = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`;
-const PORTRAIT_SVG = {
-  // Closed great helm over broad shoulders
-  warden: artSvg("M12 2c4 0 6 3 6 7v7l-3 2H9l-3-2V9c0-4 2-7 6-7zM8 9v2h3v5h2v-5h3V9zM2 23c0-3 2-5 5-5l2 2h6l2-2c3 0 5 2 5 5z"),
-  // Horned helm, bare face, an axe at the shoulder
-  reaver: artSvg("M3 2c0 3 2 5 5 5 1-1 2-2 4-2s3 1 4 2c2 0 3-1 4-3 1 4-1 6-3 7v4c0 3-2 5-5 5s-5-2-5-5v-4C4 10 3 7 3 2zM9 11v2h2v-2zM13 11v2h2v-2zM2 23c1-3 4-4 7-4l3 2 3-2c2 0 3 .5 4 1.500V14l-2-1 1-3c3 0 5 2 5 5s-2 4-4 4v4z"),
-  // Deep hood, two eyes, a blade held upright
-  hexblade: artSvg("M10 1c5 2 8 6 8 11l-2 5H4l-2-5c0-5 3-9 8-11zM10 6c-3 1-4 4-4 6l2 3h4l2-3c0-2-1-5-4-6zM7.500 10l2 1.500-2 .500zM12.500 10l-2 1.500 2 .500zM1 23c1-3 3-5 6-5h6c2 0 4 2 5 5zM20 1l1.500 3v11H23v2h-2v4h-2v-4h-2v-2h1.500V4z")
-};
 const SLOT_SVG = {
   weapon: artSvg("M20 2h2v2L10 16l2 2-1.500 1.500-2-2L5 21l-2-2 3.500-3.500-2-2L6 12l2 2z"),
   helm: artSvg("M12 3c5 0 8 4 8 9v8h-5v-7h-2v5h-2v-5H9v7H4v-8c0-5 3-9 8-9z"),
@@ -1862,6 +1993,51 @@ function actGoal(act, times) {
     `Complete ${8 * times} workouts`, `Tick ${150 * times} sets`, `Land ${10 * times} crits`,
     `Reach a ${4 * times} week streak`, `Complete ${60 * times} workouts and land ${25 * times} crits`
   ][act];
+}
+
+// Redraws whatever is showing
+function renderAll() {
+  renderFirstRun();
+  renderDungeons();
+  if (!el("tab-hero").hidden) renderHero();
+  if (!el("tab-quests").hidden) renderQuests();
+}
+
+// The first-run screen covers the app until there is a hero
+let firstPick = { archetype: "warden", bring: true };
+
+function renderFirstRun() {
+  const first = !state.hero;
+  document.body.classList.toggle("first-run", first);
+  el("firstRun").hidden = !first;
+  if (!first) { el("firstRun").innerHTML = ""; return; }
+  const choice = (attr, value, on, inner) =>
+    `<button type="button" class="btn" data-${attr}="${value}" aria-pressed="${on}" onclick="pickFirst('${attr}', '${value}')">${inner}</button>`;
+  el("firstRun").innerHTML = `
+    <h2>Name your hero</h2>
+    <input id="heroName" aria-label="Hero name" placeholder="Hero name" maxlength="24" autocomplete="off">
+    <div class="archetypes">${Object.entries(ARCHETYPES).map(([id, a]) =>
+      choice("archetype", id, firstPick.archetype === id, `${a.svg}<span>${a.title}</span>`)).join("")}</div>
+    ${readOldApp() ? `<div class="card">
+      <p id="bringLabel">Bring your training history?</p>
+      <div class="row-buttons" role="group" aria-labelledby="bringLabel">
+        ${choice("bring", "yes", firstPick.bring, "Yes")}${choice("bring", "no", !firstPick.bring, "No")}
+      </div>
+    </div>` : ""}
+    <button type="button" class="btn primary" onclick="beginHero()">Begin</button>`;
+}
+
+// Marks the choice in place, so a typed name stays
+function pickFirst(kind, value) {
+  firstPick[kind] = kind === "bring" ? value === "yes" : value;
+  for (const b of el("firstRun").querySelectorAll(`[data-${kind}]`)) b.setAttribute("aria-pressed", b.getAttribute("data-" + kind) === value);
+}
+
+function beginHero() {
+  const bring = firstPick.bring && !!readOldApp();
+  if (!createHero(el("heroName").value, firstPick.archetype)) { toast("Name your hero first."); return; }
+  if (bring) toast("Brought over " + plural(syncFromOldApp().added, "workout") + ".");
+  window.scrollTo(0, 0);
 }
 
 // Redraws the Dungeons tab: the list, or the run or results screen that is open over it
@@ -1971,7 +2147,7 @@ function flipAllLoot() {
 // Hero screen
 function renderHero() {
   const p = computeProgress(state);
-  const hero = state.hero || { name: "Hero", archetype: ARCHETYPES[0] };
+  const hero = state.hero || { name: "Hero", archetype: "warden" };
   const gear = gearMultipliers(state);
   const gearXp = STATS.filter(s => gear.xp[s] > 1).map(s => `+${+((gear.xp[s] - 1) * 100).toFixed(1)}% ${cap(s)} XP`);
   if (gear.gold > 1) gearXp.push(`+${Math.round((gear.gold - 1) * 100)}% gold`);
@@ -1997,10 +2173,10 @@ function renderHero() {
   el("heroSheet").innerHTML = `
     <div class="card">
       <div class="portrait-row">
-        <div class="portrait">${PORTRAIT_SVG[hero.archetype]}</div>
+        <div class="portrait">${ARCHETYPES[hero.archetype].svg}</div>
         <div>
           <strong class="hero-name">${esc(hero.name)}</strong>
-          <div class="muted">${cap(hero.archetype)} &middot; Level ${p.level}</div>
+          <div class="muted">${ARCHETYPES[hero.archetype].title} &middot; Level ${p.level}</div>
           <div class="xp" aria-hidden="true"><i style="width:${p.into / p.need * 100}%"></i></div>
           <div class="xp-text">${fmtNum(p.into)} / ${fmtNum(p.need)} XP</div>
         </div>
@@ -2337,6 +2513,7 @@ document.addEventListener("visibilitychange", () => {
 ensureWeek(new Date());
 renderDungeons();
 setTab("dungeons");
+renderFirstRun();
 </script>
 </body>
 </html>
