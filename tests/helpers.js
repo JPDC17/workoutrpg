@@ -22,7 +22,10 @@ function defaultHero() {
 // seed:       passed to setSeed() after load
 // viewport:   { width, height }, overrides the phone's size
 // timezoneId: e.g. 'Europe/London', pins the browser's local time zone
-async function openApp({ state, rawStorage, seed, viewport, timezoneId } = {}) {
+// clock:      a time, installs Playwright's fake clock at it before the page loads
+// quests:     omens and bounties depend on today's date and pay extra rewards, so they are
+//             switched off unless this is true
+async function openApp({ state, rawStorage, seed, viewport, timezoneId, clock, quests = false } = {}) {
   const stored = rawStorage !== undefined ? rawStorage : JSON.stringify({ hero: defaultHero(), ...state });
   const browser = await chromium.launch();
   browsers.push(browser);
@@ -41,6 +44,13 @@ async function openApp({ state, rawStorage, seed, viewport, timezoneId } = {}) {
     localStorage.setItem(key, value);
     window.name = 'seeded';
   }, [STORAGE_KEY, stored]);
+  if (!quests) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    window.omenFor = () => NO_OMEN;
+    window.ensureWeek = () => false;
+    state.quests.bounties = [];
+    renderDungeons();
+  }));
+  if (clock !== undefined) await page.clock.install({ time: new Date(clock) });
   await page.goto(APP_URL);
   if (seed !== undefined) await page.evaluate(n => setSeed(n), seed);
   return { browser, page, errors };

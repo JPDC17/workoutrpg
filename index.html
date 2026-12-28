@@ -20,6 +20,12 @@
     --body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --tabs-h: 60px;
   }
+  /* Each campaign act tints the frames and the top of the vignette, using palette colours */
+  body[data-act="1"] { --line: rgba(201, 160, 74, .35); --wash: rgba(201, 160, 74, .06); }
+  body[data-act="2"] { --line: rgba(169, 184, 201, .4); --wash: rgba(169, 184, 201, .11); }
+  body[data-act="3"] { --line: rgba(200, 70, 43, .55); --wash: rgba(200, 70, 43, .14); }
+  body[data-act="4"] { --line: rgba(124, 145, 83, .55); --wash: rgba(124, 145, 83, .14); }
+  body[data-act="5"] { --line: rgba(142, 27, 18, .9); --wash: rgba(142, 27, 18, .32); }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html { background: var(--bg); -webkit-text-size-adjust: 100%; }
@@ -29,6 +35,7 @@
     content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
     background:
       radial-gradient(ellipse at 50% 35%, transparent 45%, rgba(0, 0, 0, .7) 100%),
+      radial-gradient(ellipse at 50% 0, var(--wash, transparent), transparent 65%),
       repeating-linear-gradient(115deg, rgba(232, 220, 192, .015) 0 2px, transparent 2px 7px),
       linear-gradient(180deg, #17130F, var(--bg) 60%);
   }
@@ -131,6 +138,21 @@
   .result-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 4px; font-size: 18px; }
   .level-up { font: 700 22px/1.3 var(--head); color: var(--gold); margin: 14px 0; }
   #results > .btn { width: 100%; margin-top: 12px; }
+
+  .bounty-done { color: var(--gold); margin: 6px 0; font-weight: 600; }
+  .omen-line { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+  .omen-line strong { color: var(--gold); }
+
+  /* Quests */
+  #tab-quests .card { margin-bottom: 12px; padding: 12px; }
+  #tab-quests h3 { font-size: 18px; margin-top: 16px; }
+  .quest-head { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+  .quest-head span:first-child { min-width: 0; }
+  #tab-quests .card .btn { width: 100%; margin-top: 8px; }
+  .boss-hp { height: 16px; margin: 8px 0 4px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; }
+  .boss-hp > i { display: block; height: 100%; background: linear-gradient(90deg, var(--blood), var(--ember)); }
+  .acts { list-style: none; margin: 10px 0 0; padding: 0; color: var(--muted); font-size: 14px; }
+  .acts li.now { color: var(--gold); font-weight: 600; }
 
   /* Loot cards: face down until tapped. --r is the rarity colour. */
   .r-common { --r: var(--common); }
@@ -312,7 +334,7 @@
   </section>
   <section id="tab-quests" hidden>
     <h2>Quests</h2>
-    <div class="card"><p class="muted">No quests yet.</p></div>
+    <div id="quests"></div>
   </section>
   <section id="tab-hero" hidden>
     <h2>Hero</h2>
@@ -386,9 +408,15 @@ function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
-function todayStr() {
-  const d = new Date();
+// "2026-11-06" for a date, in local time
+function localDay(date) {
+  const d = new Date(date);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+function todayStr() { return localDay(new Date()); }
+function parseDay(ymd) { // local noon, so day arithmetic isn't upset by clock changes
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(y, m - 1, d, 12);
 }
 function fmtDate(iso) {
   return new Date(iso).toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" });
@@ -549,7 +577,10 @@ function cleanPlan(data) {
     exercises.forEach(e => { while (seen.has(e.id)) e.id = uid(); seen.add(e.id); });
     let session = null;
     if (isObj(d.session) && isObj(d.session.sets)) {
-      session = { started: String(d.session.started || new Date().toISOString()), omen: text(d.session.omen), sets: {} };
+      session = {
+        started: String(d.session.started || new Date().toISOString()), omen: text(d.session.omen),
+        swiftRests: Math.floor(count(d.session.swiftRests)), sets: {}
+      };
       exercises.forEach(e => {
         const rows = d.session.sets[e.id];
         if (Array.isArray(rows)) session.sets[e.id] = rows.slice(0, 30).map(cleanSet);
@@ -642,6 +673,18 @@ function cleanLog(data) {
     .sort((a, b) => new Date(b.date) - new Date(a.date));
 }
 
+const BOUNTY_KINDS = ["dungeons", "slay", "crit", "hold", "sets"];
+function cleanBounty(b) {
+  if (!isObj(b) || !BOUNTY_KINDS.includes(b.kind) || !count(b.target)) return null;
+  const grouped = b.kind === "slay" || b.kind === "crit";
+  if (grouped && !GROUPS.some(g => g.toLowerCase() === b.group)) return null;
+  return {
+    id: text(b.id) || uid(), kind: b.kind, ...(grouped && { group: b.group }),
+    target: count(b.target), progress: count(b.progress),
+    done: b.done === true, paid: b.paid === true, rerolled: b.rerolled === true, bonusPaid: b.bonusPaid === true
+  };
+}
+
 function cleanState(raw) {
   const s = isObj(raw) ? raw : {};
   const equipped = isObj(s.equipped) ? s.equipped : {};
@@ -662,7 +705,7 @@ function cleanState(raw) {
       [slot, inventory.some(i => i.slot === slot && i.id === equipped[slot]) ? equipped[slot] : null])),
     quests: {
       weekStart: text(quests.weekStart) || "",
-      bounties: list(quests.bounties),
+      bounties: list(quests.bounties).map(cleanBounty).filter(Boolean),
       missedDungeonWeeks: count(quests.missedDungeonWeeks)
     },
     settings: {
@@ -829,6 +872,7 @@ let runDayId = null;
 const openCards = new Set(), openPlans = new Set();
 
 function openRun(dayIndex) {
+  ensureWeek(new Date());
   results = null;
   runDayId = state.plan[dayIndex].id;
   openCards.clear();
@@ -915,7 +959,7 @@ function rowsFor(day, ex) {
 
 function editableSets(dayIndex, exId) {
   const day = state.plan[dayIndex], ex = findEx(dayIndex, exId);
-  if (!day.session) day.session = { started: new Date().toISOString(), omen: null, sets: {} };
+  if (!day.session) day.session = { started: new Date().toISOString(), omen: omenFor(day, todayStr()).id, swiftRests: 0, sets: {} };
   const rows = day.session.sets[exId] || (day.session.sets[exId] = []);
   while (rows.length < ex.sets) rows.push(emptySet());
   return rows;
@@ -940,8 +984,10 @@ function updateSet(i, id, n, field, value) {
 
 function toggleDone(dayIndex, exId, n) {
   const day = state.plan[dayIndex], ex = findEx(dayIndex, exId);
+  ensureWeek(new Date());
   const set = editableSets(dayIndex, exId)[n];
   const before = monsterState(day, ex);
+  const questsBefore = updateBounties();
   if (set.done) {
     set.done = false;
   } else {
@@ -956,11 +1002,12 @@ function toggleDone(dayIndex, exId, n) {
     }
     set.done = true;
   }
+  const questNews = bountyNews(questsBefore, updateBounties());
   save(); renderDungeons(); keepInView(exId);
   if (set.done) {
     const after = monsterState(day, ex), crit = after.crits[n];
     hitEffects(exId, before, after, setVolume(ex.type, set), crit);
-    toast(crit ? "New PR on " + ex.name + "!" : "Set " + (n + 1) + " done.");
+    toast(questNews || (crit ? "New PR on " + ex.name + "!" : "Set " + (n + 1) + " done."));
   }
 }
 
@@ -1143,13 +1190,16 @@ function monsterHealth(ex, light) {
 // Only ticked rows among the target sets deal damage, so adding sets can't buy a slay
 function monsterState(day, ex) {
   const rows = rowsFor(day, ex);
-  const health = monsterHealth(ex, day.light);
+  const boss = day.exercises.length > 0 && day.exercises[day.exercises.length - 1].id === ex.id;
+  const omen = boss ? runOmen(day) : null;
+  let health = monsterHealth(ex, day.light);
+  if (omen && omen.bossHealth) health = Math.max(1, roundUp(health * omen.bossHealth));
   const damage = roundUp(rows.slice(0, ex.sets).reduce((sum, s) => sum + (s.done ? setVolume(ex.type, s) : 0), 0));
   return {
     health, damage,
     slain: damage >= health,
     crits: sessionPRs(ex.name, rows.map(s => forType(ex.type, s))),
-    boss: day.exercises.length > 0 && day.exercises[day.exercises.length - 1].id === ex.id
+    boss
   };
 }
 
@@ -1182,16 +1232,19 @@ function isLogged(type, set) { return set.done && hasData(forType(type, set)); }
 // What clearing this day's run pays. Call before the run is added to the log, which monsters compare against.
 // Set and crit XP use the gear bonus of the exercise's stat; slay and clear XP use the average of the four.
 function runRewards(day, mult = NO_GEAR, omen = null) {
-  let setXp = 0, bonusXp = 0, gold = GOLD.clear, crits = 0, slain = 0;
+  let setXp = 0, bonusXp = 0, gold = GOLD.clear, crits = 0, slain = 0, lastSetXp = 0;
   for (const ex of day.exercises) {
     const m = monsterState(day, ex);
     const stat = STAT_OF[groupOf(ex.category)];
     const k = stat ? mult.xp[stat] : 1;
+    let last = 0;
     rowsFor(day, ex).forEach((s, n) => {
       if (!isLogged(ex.type, s)) return;
-      setXp += (XP.set + (m.crits[n] ? XP.crit : 0)) * k;
+      last = (XP.set + (m.crits[n] ? XP.crit : 0)) * k;
+      setXp += last;
       if (m.crits[n]) crits++;
     });
+    lastSetXp += last;
     if (m.slain) {
       slain++;
       bonusXp += m.boss ? XP.bossSlay : XP.slay;
@@ -1202,12 +1255,18 @@ function runRewards(day, mult = NO_GEAR, omen = null) {
   bonusXp += XP.clear + (fullClear ? XP.fullClear : 0);
   const stats = Object.values(mult.xp);
   const average = stats.reduce((a, b) => a + b, 0) / stats.length;
-  return { xp: Math.round(setXp + bonusXp * average), gold: Math.round(gold * mult.gold), crits, slain, fullClear };
+  const paidGold = gold * mult.gold;
+  const extra = omen && omen.effect
+    ? omen.effect({ gold: paidGold, lastSetXp, crits, slain, fullClear, swiftRests: (day.session && day.session.swiftRests) || 0 })
+    : {};
+  return {
+    xp: Math.round(setXp + bonusXp * average + (extra.xp || 0)), gold: Math.round(paidGold + (extra.gold || 0)),
+    crits, slain, fullClear
+  };
 }
 
-// Finishes the run: writes it to the log, pays the gold and shows the results
-function clearDungeon(dayIndex) {
-  const day = state.plan[dayIndex];
+// The exercises of a run as they go into the log: only logged sets, with the combat result
+function loggedExercises(day) {
   const exercises = [];
   for (const ex of day.exercises) {
     const m = monsterState(day, ex);
@@ -1220,10 +1279,18 @@ function clearDungeon(dayIndex) {
       damage: m.damage, health: m.health, slain: m.slain, boss: m.boss
     });
   }
+  return exercises;
+}
+
+// Finishes the run: writes it to the log, pays the gold and shows the results
+function clearDungeon(dayIndex) {
+  const day = state.plan[dayIndex];
+  ensureWeek(new Date());
+  const exercises = loggedExercises(day);
   if (!exercises.length) { toast("Tick at least one set (\u2713) before clearing the dungeon."); return; }
-  const rewards = runRewards(day, gearMultipliers(state));
-  const levelFrom = computeProgress(state).level;
-  const items = Array.from({ length: lootRolls(rewards) }, () => makeItem(rollRarity(rewards.crits, 0, false)));
+  const rewards = runRewards(day, gearMultipliers(state), runOmen(day));
+  const before = computeProgress(state), levelFrom = before.level, acts = campaignState(before).done;
+  const items = Array.from({ length: lootRolls(rewards) }, () => makeItem(rollRarity(rewards.crits, acts, false)));
   state.log.unshift({
     id: uid(), date: new Date().toISOString(), day: day.name, dungeon: dungeonName(day), light: day.light, imported: false,
     exercises, xp: rewards.xp, gold: rewards.gold, crits: rewards.crits, loot: items.map(i => i.id)
@@ -1231,7 +1298,11 @@ function clearDungeon(dayIndex) {
   state.gold += rewards.gold;
   const loot = addLoot(items);
   day.session = null;
-  results = { ...rewards, dungeon: dungeonName(day), monsters: day.exercises.length, levelFrom, loot, flipped: new Set() };
+  const bounties = payBounties();
+  loot.kept.push(...bounties.loot.kept);
+  loot.salvaged.push(...bounties.loot.salvaged);
+  loot.goldGained += bounties.loot.goldGained;
+  results = { ...rewards, dungeon: dungeonName(day), monsters: day.exercises.length, levelFrom, loot, bounties: bounties.messages, flipped: new Set() };
   runDayId = null;
   save(); renderDungeons();
   window.scrollTo(0, 0);
@@ -1257,18 +1328,34 @@ function weekStartOf(date) {
 }
 
 // Weeks in a row with 3+ workouts, ending this week or (if this one isn't there yet) last week
-function weekStreak(log, now) {
+function workoutsPerWeek(log) {
   const perWeek = new Map();
   for (const entry of log) {
     const week = weekStartOf(entry.date).getTime();
     perWeek.set(week, (perWeek.get(week) || 0) + 1);
   }
+  return perWeek;
+}
+
+function weekStreak(log, now) {
+  const perWeek = workoutsPerWeek(log);
   const before = week => weekStartOf(new Date(week.getTime() - 1));
   const full = week => perWeek.get(week.getTime()) >= 3;
   let week = weekStartOf(now), streak = 0;
   if (!full(week)) week = before(week);
   for (; full(week); week = before(week)) streak++;
   return streak;
+}
+
+// The longest run of 3+ workout weeks there has ever been
+function bestStreak(log) {
+  const full = [...workoutsPerWeek(log)].filter(([, n]) => n >= 3).map(([week]) => week).sort((a, b) => a - b);
+  let best = 0, run = 0;
+  full.forEach((week, k) => {
+    run = k && Math.round((week - full[k - 1]) / (7 * DAY_MS)) === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+  });
+  return best;
 }
 
 function computeProgress(state, now = new Date()) {
@@ -1284,7 +1371,7 @@ function computeProgress(state, now = new Date()) {
       crits += logged.filter(s => s.pr).length;
     }
   }
-  return { xp, ...levelFromXp(xp), stats, workouts: state.log.length, sets, crits, streak: weekStreak(state.log, now), weekStart: weekStartOf(now) };
+  return { xp, ...levelFromXp(xp), stats, workouts: state.log.length, sets, crits, streak: weekStreak(state.log, now), bestStreak: bestStreak(state.log), weekStart: weekStartOf(now) };
 }
 
 // Fixing a mistake: what comes from the log is recomputed, what was already paid (gold, loot, bonus XP) stays
@@ -1403,13 +1490,223 @@ function buyChest() {
   if (state.gold < CHEST_PRICE) { toast(`A Mystery Chest costs ${CHEST_PRICE} gold.`); return; }
   // Buying into a full pack would only turn the gold into less gold
   if (state.inventory.length >= INVENTORY_SIZE) { toast("Your pack is full. Salvage something first."); return; }
-  const item = makeItem(rollRarity(0, 0, true));
+  const item = makeItem(rollRarity(0, campaignState(computeProgress(state)).done, true));
   state.gold -= CHEST_PRICE;
   addLoot([item]);
   heroPick = { id: item.id, from: "bag" };
   save(); renderHero(); renderHeroStrip();
   toast("You found " + item.name + "!");
   document.querySelector(".item-detail").scrollIntoView({ block: "nearest" });
+}
+
+// ---------- Quests ----------
+// Weekly bounties, a daily omen per dungeon and the five-act campaign. Every roll goes through rng().
+const BOUNTY_GOLD = 30, BOUNTY_XP = 100, DUNGEONS_XP = 150, DUNGEONS_BONUS_XP = 100, REROLL_PRICE = 50;
+const BOUNTY_TARGETS = { slay: 2, crit: 1, hold: 180, sets: 40 };
+
+const newBounty = (kind, target, group) =>
+  ({ id: uid(), kind, ...(group && { group }), target, progress: 0, done: false, paid: false, rerolled: false, bonusPaid: false });
+
+// Bounties that fit the plan and aren't the same as one already there
+function bountyPool(taken) {
+  const exercises = state.plan.flatMap(d => d.exercises);
+  if (!exercises.length) return [];
+  const groups = [...new Set(exercises.map(e => groupOf(e.category)))].filter(g => g !== "custom");
+  const pool = groups.flatMap(g => [["slay", g], ["crit", g]]).concat([["sets"]], exercises.some(e => e.type === "time") ? [["hold"]] : []);
+  return pool.filter(([kind, group]) => !taken.some(b => b.kind === kind && b.group === group));
+}
+
+function drawBounty(taken) {
+  const pool = bountyPool(taken);
+  if (!pool.length) return null;
+  const [kind, group] = pick(pool);
+  return newBounty(kind, BOUNTY_TARGETS[kind], group);
+}
+
+const weekEntries = weekStart => state.log.filter(e => localDay(weekStartOf(e.date)) === weekStart);
+
+// Misses in a row of the dungeon count, from the stored week up to the one before `week`
+function missedWeeks(week) {
+  const q = state.quests;
+  const dungeons = q.bounties.find(b => b.kind === "dungeons");
+  const gap = Math.round((parseDay(week) - parseDay(q.weekStart)) / (7 * DAY_MS));
+  let missed = q.missedDungeonWeeks;
+  for (let n = 0; n < Math.min(gap, 52); n++) {
+    const start = parseDay(q.weekStart);
+    start.setDate(start.getDate() + 7 * n);
+    const target = n === 0 && dungeons ? dungeons.target : missed >= 2 ? 2 : 3;
+    const met = (n === 0 && dungeons && dungeons.paid) || weekEntries(localDay(start)).length >= target;
+    missed = met ? 0 : missed + 1;
+  }
+  return missed;
+}
+
+// Rolls the bounties on a new week (local Monday). Returns whether anything changed.
+function ensureWeek(now) {
+  const q = state.quests, week = localDay(weekStartOf(now));
+  let changed = false;
+  if (q.weekStart !== week) {
+    if (q.weekStart) q.missedDungeonWeeks = missedWeeks(week);
+    q.weekStart = week;
+    q.bounties = [];
+    changed = true;
+  }
+  if (!q.bounties.some(b => b.kind === "dungeons")) {
+    q.bounties.unshift(newBounty("dungeons", q.missedDungeonWeeks >= 2 ? 2 : 3));
+    changed = true;
+  }
+  // An empty plan leaves places open; they are filled once there are exercises to fit
+  while (q.bounties.length < 3) {
+    const bounty = drawBounty(q.bounties);
+    if (!bounty) break;
+    q.bounties.push(bounty);
+    changed = true;
+  }
+  if (changed) save();
+  return changed;
+}
+
+function bountyProgress(bounty, entries) {
+  if (bounty.kind === "dungeons") return entries.length;
+  let total = 0;
+  for (const entry of entries) for (const ex of entry.exercises) {
+    const sets = ex.sets.filter(hasData);
+    const inGroup = groupOf(ex.category || categoryOf(ex.name)) === bounty.group;
+    if (bounty.kind === "slay") total += inGroup && ex.slain ? 1 : 0;
+    else if (bounty.kind === "crit") total += inGroup ? sets.filter(s => s.pr).length : 0;
+    else if (bounty.kind === "hold") total += ex.type === "time" ? sets.reduce((sum, s) => sum + (parseTime(s.time) || 0), 0) : 0;
+    else total += sets.length;
+  }
+  return total;
+}
+
+// This week's log, plus the sets ticked in runs that aren't cleared yet
+function liveEntries(now = new Date()) {
+  const week = localDay(weekStartOf(now));
+  const running = state.plan.filter(d => d.session &&
+    (now - new Date(d.session.started) < DAY_MS || localDay(weekStartOf(d.session.started)) === week));
+  return weekEntries(week).concat(running.map(d => ({ exercises: loggedExercises(d) })));
+}
+
+// Ticked sets count straight away, but a dungeon only counts once it's cleared
+function liveProgress(bounty, entries = liveEntries()) {
+  return bountyProgress(bounty, bounty.kind === "dungeons" ? weekEntries(localDay(weekStartOf(new Date()))) : entries);
+}
+
+// Brings the stored progress up to date; returns it by bounty id, capped at the target
+function updateBounties() {
+  const entries = liveEntries();
+  return Object.fromEntries(state.quests.bounties.map(b => {
+    b.progress = liveProgress(b, entries);
+    b.done = b.paid || b.progress >= b.target;
+    return [b.id, b.paid ? b.target : Math.min(b.progress, b.target)];
+  }));
+}
+
+const groupWord = g => g === "legs" ? "leg" : g;
+function bountyName(b) {
+  return {
+    dungeons: "Clear dungeons",
+    slay: `Slay ${groupWord(b.group)} monsters`,
+    crit: `Crit on ${groupWord(b.group)} exercises`,
+    hold: "Hold timed exercises",
+    sets: "Tick sets"
+  }[b.kind];
+}
+const bountyCount = (b, n) => b.kind === "hold" ? fmtDur(n) + "/" + fmtDur(b.target) : n + "/" + b.target;
+
+// The banner for the first bounty a tick has moved on; group bounties come before the catch-all set count
+function bountyNews(before, after) {
+  const b = state.quests.bounties.filter(x => after[x.id] > before[x.id]).sort((x, y) => (x.kind === "sets") - (y.kind === "sets"))[0];
+  return b ? `Bounty ${bountyCount(b, after[b.id])} \u00b7 ${bountyName(b)}` : "";
+}
+
+// Pays what the log says is newly done. Returns lines for the results screen and the loot.
+function payBounties(now = new Date()) {
+  const messages = [], items = [];
+  const entries = weekEntries(localDay(weekStartOf(now)));
+  const acts = campaignState(computeProgress(state, now)).done;
+  for (const b of state.quests.bounties) {
+    b.progress = bountyProgress(b, entries);
+    b.done = b.paid || b.progress >= b.target;
+    if (b.done && !b.paid) {
+      const xp = b.kind === "dungeons" ? DUNGEONS_XP : BOUNTY_XP;
+      b.paid = true;
+      state.bonusXp += xp;
+      state.gold += BOUNTY_GOLD;
+      items.push(makeItem(rollRarity(0, acts, true)));
+      messages.push(`Bounty complete: ${bountyName(b)} (+${xp} XP, +${BOUNTY_GOLD} gold)`);
+    }
+    if (b.kind === "dungeons" && b.paid && !b.bonusPaid && b.progress > b.target) {
+      b.bonusPaid = true;
+      state.bonusXp += DUNGEONS_BONUS_XP;
+      messages.push(`Bounty bonus: one dungeon over the target (+${DUNGEONS_BONUS_XP} XP)`);
+    }
+  }
+  const loot = addLoot(items);
+  save();
+  return { messages, loot };
+}
+
+function rerollBounty(id) {
+  const all = state.quests.bounties, at = all.findIndex(b => b.id === id), old = all[at];
+  if (!old || old.kind === "dungeons" || old.rerolled || old.paid) return;
+  if (state.gold < REROLL_PRICE) { toast(`A reroll costs ${REROLL_PRICE} gold.`); return; }
+  const bounty = drawBounty(all);
+  if (!bounty) { toast("No other bounty fits your plan."); return; }
+  state.gold -= REROLL_PRICE;
+  all[at] = { ...bounty, rerolled: true };
+  save(); renderQuests(); renderHeroStrip();
+}
+
+// Omens only ever add. An effect gets the run's totals and returns extra XP or gold.
+const OMENS = [
+  { id: "blood-moon", name: "Blood Moon", text: "+50% XP on the last set of each exercise", effect: run => ({ xp: run.lastSetXp * .5 }) },
+  { id: "weakness", name: "Weakness", text: "The boss has half its health", bossHealth: .5, effect: () => ({}) },
+  { id: "swift", name: "Swift", text: "+2 gold for each rest started within 10 s", effect: run => ({ gold: 2 * run.swiftRests }) },
+  { id: "greed", name: "Greed", text: "+50% gold", effect: run => ({ gold: run.gold * .5 }) },
+  { id: "keen-edge", name: "Keen Edge", text: "+15 XP for every crit", effect: run => ({ xp: 15 * run.crits }) },
+  { id: "grave-tide", name: "Grave Tide", text: "+15 XP for every monster slain", effect: run => ({ xp: 15 * run.slain }) },
+  { id: "last-lantern", name: "Last Lantern", text: "+60 XP for a full clear", effect: run => ({ xp: run.fullClear ? 60 : 0 }) }
+];
+const NO_OMEN = { id: "none", name: "", text: "", effect: () => ({}) };
+
+// Fixed for a day and a date, and never the same two days in a row
+function omenFor(day, dateStr) {
+  const dayNumber = Math.round(Date.parse(dateStr) / DAY_MS) || 0;
+  return OMENS[(fnv1a(String(day.id)) + dayNumber) % OMENS.length];
+}
+
+// A run keeps the omen it started under
+function runOmen(day) {
+  const s = day.session;
+  return (s && OMENS.find(o => o.id === s.omen)) ||
+    omenFor(day, s && !isNaN(new Date(s.started)) ? localDay(s.started) : todayStr());
+}
+
+// goal(progress, times) -> [have, need]; `times` doubles the milestone for each Torment rank
+const CAMPAIGN = [
+  { name: "The Sunken Barrow", boss: "The Barrow King", goal: (p, times = 1) => [p.workouts, 8 * times] },
+  { name: "The Weeping Halls", boss: "The Mourning Abbess", goal: (p, times = 1) => [p.sets, 150 * times] },
+  { name: "The Ember Forge", boss: "The Slag Tyrant", goal: (p, times = 1) => [p.crits, 10 * times] },
+  // A streak that was reached stays reached; until then the bar follows the current one
+  { name: "The Hollow Spire", boss: "The Pale Watcher", goal: (p, times = 1) => [p.bestStreak >= 4 * times ? p.bestStreak : p.streak, 4 * times] },
+  {
+    name: "The Throne Below", boss: "The Sleeper Beneath",
+    goal: (p, times = 1) => {
+      const workouts = [p.workouts, 60 * times], crits = [p.crits, 25 * times];
+      return workouts[0] / workouts[1] <= crits[0] / crits[1] ? workouts : crits;
+    }
+  }
+];
+
+// The first act not yet beaten. `done` is how many acts have been beaten, over all Torment ranks.
+function campaignState(progress) {
+  for (let done = 0; ; done++) {
+    const act = done % CAMPAIGN.length, torment = Math.floor(done / CAMPAIGN.length);
+    const [have, need] = CAMPAIGN[act].goal(progress, 2 ** torment);
+    if (!(have >= need)) return { act, torment, have, need, done };
+  }
 }
 
 // ---------- Ledger (bodyweight) ----------
@@ -1491,6 +1788,52 @@ const CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 
 const GOLD_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 10-8 10-8-10z"/></svg>';
 const BACK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 
+function omenHtml(day) {
+  const o = runOmen(day);
+  return o.name ? `<p class="omen-line"><strong>Omen: ${esc(o.name)}</strong> &middot; ${esc(o.text)}</p>` : "";
+}
+
+function renderBountyCard(b, entries) {
+  const n = b.paid ? b.target : Math.min(liveProgress(b, entries), b.target);
+  const reward = b.paid
+    ? b.kind !== "dungeons" ? "Claimed" : b.bonusPaid ? "Claimed, with the bonus" : `Claimed. One more dungeon: +${DUNGEONS_BONUS_XP} XP`
+    : `${b.kind === "dungeons" ? DUNGEONS_XP : BOUNTY_XP} XP, ${BOUNTY_GOLD} gold and a magic or better item`;
+  return `
+    <div class="card" data-bounty="${b.kind === "dungeons" ? "dungeons" : esc(b.id)}">
+      <div class="quest-head"><span>${esc(bountyName(b))}</span><span>${bountyCount(b, n)}</span></div>
+      <div class="xp" aria-hidden="true"><i style="width:${n / b.target * 100}%"></i></div>
+      <p class="muted">${reward}</p>
+      ${b.kind === "dungeons" || b.rerolled || b.paid ? "" : `<button type="button" class="btn" onclick="rerollBounty(this.parentElement.dataset.bounty)">Reroll for ${REROLL_PRICE} gold</button>`}
+    </div>`;
+}
+
+function renderQuests() {
+  const p = computeProgress(state), c = campaignState(p), act = CAMPAIGN[c.act];
+  const have = Math.min(c.have, c.need), entries = liveEntries();
+  el("quests").innerHTML = `
+    <h3>Weekly bounties</h3>
+    ${state.quests.bounties.map(b => renderBountyCard(b, entries)).join("")}
+    <h3>Today's omens</h3>
+    <div class="card">${state.plan.map(d => `<strong>${esc(d.name)}</strong>${omenHtml(d)}`).join("") || '<p class="muted">Add a day to see its omen.</p>'}</div>
+    <h3>Campaign${c.torment ? " &middot; Torment " + c.torment : ""}</h3>
+    <div class="card">
+      <div class="quest-head"><span>Act ${c.act + 1}: ${act.name}</span><span>${fmtNum(have)} / ${fmtNum(c.need)}</span></div>
+      <p class="muted">Boss: ${act.boss}</p>
+      <div class="boss-hp" aria-hidden="true"><i style="width:${(c.need - have) / c.need * 100}%"></i></div>
+      <p class="muted">${actGoal(c.act, 2 ** c.torment)}</p>
+      <ol class="acts">${CAMPAIGN.map((a, k) => `<li${k === c.act ? ' class="now"' : ""}>Act ${k + 1}: ${a.name}${k < c.act ? " (beaten)" : ""}</li>`).join("")}</ol>
+    </div>
+    <h3>Streak</h3>
+    <div class="card"><strong>${plural(p.streak, "week")}</strong><p class="muted">Weeks in a row with 3 or more workouts.</p></div>`;
+}
+
+function actGoal(act, times) {
+  return [
+    `Complete ${8 * times} workouts`, `Tick ${150 * times} sets`, `Land ${10 * times} crits`,
+    `Reach a ${4 * times} week streak`, `Complete ${60 * times} workouts and land ${25 * times} crits`
+  ][act];
+}
+
 // Redraws the Dungeons tab: the list, or the run or results screen that is open over it
 function renderDungeons() {
   renderHeroStrip();
@@ -1503,6 +1846,7 @@ function renderDungeons() {
 
 function renderHeroStrip() {
   const p = computeProgress(state);
+  document.body.dataset.act = campaignState(p).act + 1;
   el("heroStrip").innerHTML = `
     <div class="hero-row">
       <strong class="hero-name">${esc(state.hero ? state.hero.name : "Hero")}</strong>
@@ -1533,6 +1877,7 @@ function renderResults() {
       ${row("Gold", "+" + fmtNum(r.gold))}
     </div>
     ${level > r.levelFrom ? `<p class="level-up">Level up! Level ${r.levelFrom} &rarr; ${level}</p>` : ""}
+    ${r.bounties.map(m => `<p class="bounty-done">${esc(m)}</p>`).join("")}
     <div id="loot">${renderLoot(r)}</div>
     <button type="button" class="btn primary" onclick="closeResults()">Return</button>`;
 }
@@ -1679,6 +2024,7 @@ function renderRun() {
       </div>
       <h2>${esc(dungeonName(day))}</h2>
       <p class="day-label">${esc(day.name)}</p>
+      ${omenHtml(day)}
       <div class="ex-list">${day.exercises.map((ex, k) => renderMonster(day, i, ex, k)).join("")}</div>
       ${day.exercises.length ? "" : '<div class="card"><p class="muted">No monsters here yet. Add one below.</p></div>'}
       <div class="run-actions">
@@ -1864,6 +2210,7 @@ function renderDungeonCard(day, i) {
       </div>
       <p class="foes"><span>${day.exercises.length === 1 ? "1 foe" : day.exercises.length + " foes"}</span>${day.light ? '<span class="light-badge">Light day</span>' : ""}</p>
       ${icons ? `<div class="foe-icons">${icons}</div>` : ""}
+      ${omenHtml(day)}
       <div class="day-actions">
         <button type="button" class="btn primary wide" onclick="openRun(${i})">Enter dungeon</button>${manage}
       </div>
@@ -1920,6 +2267,7 @@ function setTab(name) {
     else b.removeAttribute("aria-current");
   }
   if (name === "hero") renderHero();
+  if (name === "quests") { ensureWeek(new Date()); renderQuests(); }
   window.scrollTo(0, 0);
 }
 
@@ -1932,6 +2280,17 @@ el("libList").addEventListener("click", e => {
   if (item) pickFromLibrary(item.dataset.name);
 });
 addEventListener("keydown", e => { if (e.key === "Escape" && !el("sheet").hidden) closeLibrary(); });
+// Coming back to an app left open: a new week brings new bounties, a new day new omens
+let shownDay = todayStr();
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  const rolled = ensureWeek(new Date());
+  if (!rolled && shownDay === todayStr()) return;
+  shownDay = todayStr();
+  renderDungeons();
+  if (!el("tab-quests").hidden) renderQuests();
+});
+ensureWeek(new Date());
 renderDungeons();
 setTab("dungeons");
 </script>
