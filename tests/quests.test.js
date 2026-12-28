@@ -358,3 +358,84 @@ test('a PR banner is never replaced, and the set count only interrupts at tens a
   assert.deepEqual(errors, []);
   await browser.close();
 });
+
+test('a dungeon on a fixed weekday does not keep rolling the same omen, and no two days running match', async () => {
+  const { browser, page, errors } = await open({ ...NOW });
+  const got = await page.evaluate(() => ['d1', 'd2', 'd3', 'e7abc', 'x'].map(id => {
+    const omens = Array.from({ length: 70 }, (_, n) => {
+      const date = new Date(Date.UTC(2027, 0, 4 + n)).toISOString().slice(0, 10);
+      return omenFor({ id }, date).id;
+    });
+    return {
+      weekly: new Set(omens.filter((_, n) => n % 7 === 0)).size,
+      repeats: omens.filter((o, n) => n && o === omens[n - 1]).length,
+      kinds: new Set(omens).size
+    };
+  }));
+  for (const d of got) {
+    assert.ok(d.weekly >= 3, JSON.stringify(got));
+    assert.equal(d.repeats, 0);
+    assert.equal(d.kinds, 7);
+  }
+  assert.deepEqual(errors, []);
+  await browser.close();
+});
+
+test('results show every bounty with its progress, finished ones marked', async () => {
+  const session = { started: at('2027-01-06'), sets: { d1Squat: [ticked('100', '12'), ticked('100', '12')] } };
+  const { browser, page, errors } = await open({ ...NOW, viewport: { width: 320, height: 640 }, state: {
+    plan: [day('d1', ['Squat'], { session })],
+    quests: quests([bounty('dungeons'), bounty('slay', { group: 'legs', target: 1 }), bounty('sets', { target: 40 })])
+  } });
+  await page.click('text=Enter dungeon');
+  await page.click('#run >> text=Clear dungeon');
+  const rows = await page.locator('#results [data-quest]').evaluateAll(els =>
+    els.map(e => [e.textContent.replace(/\s+/g, ' ').trim(), e.classList.contains('done')]));
+  assert.deepEqual(rows, [['Clear dungeons 1/3', false], ['Slay leg monsters 1/1', true], ['Tick sets 2/40', false]]);
+  assert.match(await page.textContent('#results'), /Bounty complete: Slay leg monsters/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(errors, []);
+  await browser.close();
+});
+
+test('the act loot bonus stops at five acts, however many Torment ranks are beaten', async () => {
+  // 60 workouts of 3 PR sets, three in each of 20 weeks: enough for all five acts and beyond
+  const log = Array.from({ length: 60 }, (_, n) => entry(new Date(Date.UTC(2026, 6, 6 + 7 * Math.floor(n / 3), 10)).toISOString(),
+    { exercises: [logged('Bench Press', [1, 2, 3].map(() => set('100', '5', true)))] }));
+  const session = { started: at('2027-01-06'), sets: { d1Squat: [ticked('100', '12')] } };
+  const { browser, page, errors } = await open({ ...NOW, state: {
+    log, gold: 500, plan: [day('d1', ['Squat'], { session })], quests: quests([bounty('dungeons', { target: 1 })])
+  } });
+  const got = await page.evaluate(() => {
+    const seen = [], real = rollRarity;
+    window.rollRarity = (crits, act, force) => { seen.push(act); return real(crits, act, force); };
+    const beaten = campaignState(computeProgress(state)).done;
+    buyChest();
+    clearDungeon(0);
+    return { beaten, seen };
+  });
+  assert.ok(got.beaten > 5, String(got.beaten));
+  assert.ok(got.seen.length >= 3 && got.seen.every(a => a === 5), String(got.seen));
+  assert.deepEqual(errors, []);
+  await browser.close();
+});
+
+test('a week that moves backwards does not roll, so nothing is paid twice', async () => {
+  const { browser, page, errors } = await open({ ...NOW, state: {
+    log: [entry(at('2027-01-05'))], quests: quests([bounty('dungeons', { target: 1 })])
+  } });
+  const got = await page.evaluate(() => {
+    payBounties();
+    const paid = [state.bonusXp, state.gold, state.inventory.length];
+    const snapshot = JSON.stringify(state.quests);
+    const changed = ensureWeek(new Date('2026-12-30T12:00:00Z'));
+    const same = JSON.stringify(state.quests) === snapshot;
+    ensureWeek(new Date());
+    payBounties();
+    return { changed, same, paid, after: [state.bonusXp, state.gold, state.inventory.length] };
+  });
+  assert.deepEqual([got.changed, got.same], [false, true]);
+  assert.deepEqual(got.after, got.paid);
+  assert.deepEqual(errors, []);
+  await browser.close();
+});
