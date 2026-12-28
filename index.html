@@ -1810,8 +1810,8 @@ function addOldEntries(entries) {
   return added;
 }
 
-// Adds the days that aren't in the plan yet. A run in progress is never dropped: if its day is already
-// there, without a run of its own, the run moves onto it.
+// Adds the days that aren't in the plan yet. A run in progress comes along: if its day is already there,
+// it moves onto that day, unless the day has a run of its own.
 function addDays(days) {
   const names = d => JSON.stringify([d.name, d.exercises.map(e => e.name)]);
   const mine = state.plan.slice(), added = [];
@@ -1824,7 +1824,17 @@ function addDays(days) {
       twin.session = { ...day.session, sets };
     }
   }
-  state.plan = cleanPlan(state.plan.concat(added)); // keeps day and exercise ids unique
+  // A taken exercise id is replaced here, so that the run's sets move to the new one with it
+  const taken = new Set(state.plan.flatMap(d => d.exercises.map(e => e.id)));
+  for (const day of added) for (const e of day.exercises) {
+    if (taken.has(e.id)) {
+      const id = uid(), sets = day.session && day.session.sets;
+      if (sets && sets[e.id]) { sets[id] = sets[e.id]; delete sets[e.id]; }
+      e.id = id;
+    }
+    taken.add(e.id);
+  }
+  state.plan = cleanPlan(state.plan.concat(added)); // keeps day ids unique
 }
 
 // Adds bodyweight entries for the dates that have none
@@ -1857,24 +1867,29 @@ function syncFromOldApp() {
 // A file's text: this game's export replaces everything; an old-app export (a 1.0 array of days, or a
 // 2.x {plan, log, bodyweight}) is added to what's here. Returns false for anything else.
 function importFile(json) {
+  let backup = null, old = null;
+  // Only reading the file is guarded: a fault further on must not be blamed on the file
   try {
     const data = JSON.parse(json);
-    if (isObj(data) && cleanHero(data.hero) && Array.isArray(data.plan) && Array.isArray(data.log)) {
-      state = cleanState(data);
-      runDayId = null; results = null; heroPick = null;
-      finishImport();
-      return { added: 0 };
-    }
-    const old = Array.isArray(data) ? { plan: data } : isObj(data) && Array.isArray(data.plan) ? data : null;
-    const days = old ? cleanPlan(old.plan) : [], log = old ? cleanLog(old.log) : [], body = old ? cleanBody(old.bodyweight) : [];
-    if (days.length || log.length || body.length) {
-      addDays(days);
-      addBodyweights(body);
-      const added = addOldEntries(log);
-      finishImport();
-      return { added };
+    if (isObj(data) && cleanHero(data.hero) && Array.isArray(data.plan) && Array.isArray(data.log)) backup = cleanState(data);
+    else {
+      const file = Array.isArray(data) ? { plan: data } : isObj(data) && Array.isArray(data.plan) ? data : {};
+      old = { plan: cleanPlan(file.plan), log: cleanLog(file.log), bodyweight: cleanBody(file.bodyweight) };
     }
   } catch (e) {}
+  if (backup) {
+    state = backup;
+    runDayId = null; results = null; heroPick = null;
+    finishImport();
+    return { added: 0 };
+  }
+  if (old && (old.plan.length || old.log.length || old.bodyweight.length)) {
+    addDays(old.plan);
+    addBodyweights(old.bodyweight);
+    const added = addOldEntries(old.log);
+    finishImport();
+    return { added };
+  }
   toast("That file is not a workout save.");
   return false;
 }

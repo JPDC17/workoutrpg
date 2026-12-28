@@ -181,3 +181,21 @@ test('imports this game\'s own export and refuses other files', async () => {
   assert.deepEqual(errors, []);
   await browser.close();
 });
+
+test('a run in progress on an added day keeps its sets when exercise ids are already taken', async () => {
+  const { browser, page, errors } = await openApp();
+  const bench = { id: 'b', name: 'Bench Press' };
+  const changed = [{ name: 'Monday', exercises: [bench, { id: 'c', name: 'Squat' }], session: {
+    started: new Date().toISOString(), sets: { b: [{ weight: '100', reps: '8', done: true }] } } }];
+  const got = await page.evaluate(([first, second]) => {
+    importFile(first);
+    // The same day, changed since in the old app, arrives by the first sync mid-workout
+    localStorage.setItem('workoutPlan', second);
+    syncFromOldApp();
+    const day = state.plan[1], ids = state.plan.flatMap(d => d.exercises.map(e => e.id));
+    return [state.plan.length, new Set(ids).size === ids.length, day.session.sets[day.exercises[0].id], Object.keys(day.session.sets).length];
+  }, [JSON.stringify([{ name: 'Monday', exercises: [bench] }]), JSON.stringify(changed)]);
+  assert.deepEqual(got, [2, true, [{ weight: '100', reps: '8', time: '', done: true }], 1]);
+  assert.deepEqual(errors, []);
+  await browser.close();
+});
