@@ -783,6 +783,28 @@ function cleanBounty(b) {
   };
 }
 
+// Runs while the page is loading, so it can't use anything from the splits section further down
+function cleanSplitPicks(p) {
+  if (!isObj(p)) return null;
+  const names = Object.entries(p).filter(([, name]) => text(name));
+  return names.length ? Object.fromEntries(names) : null;
+}
+
+function cleanSplits(raw) {
+  const s = isObj(raw) ? raw : {};
+  const days = isObj(s.days) ? s.days : {};
+  const lastWeek = isObj(s.lastWeek) ? s.lastWeek : {};
+  const entry = d => {
+    const picks = isObj(d) && /^\d{4}-\d{2}-\d{2}$/.test(d.weekStart) ? cleanSplitPicks(d.picks) : null;
+    return picks && { weekStart: d.weekStart, rerolls: Math.floor(count(d.rerolls)), picks };
+  };
+  return {
+    next: [1, 2, 3].includes(s.next) ? s.next : 1,
+    days: Object.fromEntries([1, 2, 3].map(n => [n, entry(days[n])])),
+    lastWeek: Object.fromEntries([1, 2, 3].map(n => [n, cleanSplitPicks(lastWeek[n])]))
+  };
+}
+
 function cleanState(raw) {
   const s = isObj(raw) ? raw : {};
   const equipped = isObj(s.equipped) ? s.equipped : {};
@@ -806,6 +828,7 @@ function cleanState(raw) {
       bounties: list(quests.bounties).map(cleanBounty).filter(Boolean),
       missedDungeonWeeks: count(quests.missedDungeonWeeks)
     },
+    splits: cleanSplits(s.splits),
     settings: {
       autoRecovery: settings.autoRecovery !== false,
       lastPreset: count(settings.lastPreset) || 90,
@@ -1883,6 +1906,134 @@ function campaignState(progress) {
     const [have, need] = CAMPAIGN[act].goal(progress, 2 ** descent);
     if (!(have >= need)) return { act, descent, have, need, done };
   }
+}
+
+// ---------- Splits ----------
+// The 3-day split. A day is a list of slots; each week every slot gets one exercise. Free weights and
+// bodyweight (`free`) come first, machines and cables only when no free option is left.
+const splitSlot = (id, label, sets, repMin, repMax, free, machine = [], extra = {}) =>
+  ({ id, label, sets, repMin, repMax, free, machine, ...extra });
+const mainSlot = name => splitSlot("main", "Main lift", 3, 6, 10, [], [], { fixed: name, note: "Rest 2 min" });
+const coreSlot = (free, machine) => splitSlot("core", "Core", 2, 10, 15, free, machine, { timeMin: 30, timeMax: 60 });
+const cardioSlot = () => splitSlot("cardio", "Cardio", 1, 8, 12, ["Jump Rope", "Battle Ropes", "Burpees"],
+  ["Incline Walk", "Rowing Machine", "Stationary Bike", "Stair Climber", "Elliptical"], { timeMin: 600, timeMax: 720, forceTime: true });
+const INTERVAL_EXERCISES = ["Jump Rope", "Battle Ropes", "Burpees"];
+const INTERVAL_NOTE = "Intervals: 40 s on, 20 s off";
+
+const SPLITS = [
+  { day: 1, name: "Day 1 \u00b7 Push + Core", slots: [
+    mainSlot("Bench Press"),
+    splitSlot("shoulders", "Shoulder press", 3, 8, 10,
+      ["Overhead Press", "Dumbbell Shoulder Press", "Arnold Press", "Push Press", "Seated Barbell Press"],
+      ["Machine Shoulder Press"]),
+    splitSlot("chest2", "Chest accessory", 3, 8, 12,
+      ["Incline Dumbbell Press", "Incline Bench Press", "Dumbbell Press", "Decline Dumbbell Press", "Landmine Press", "Push-Ups"],
+      ["Machine Chest Press", "Smith Machine Bench Press"]),
+    splitSlot("delts", "Side delts", 3, 12, 15,
+      ["Lateral Raise", "Upright Row", "Front Raise", "Plate Front Raise"],
+      ["Cable Lateral Raise", "Machine Lateral Raise"]),
+    splitSlot("triceps", "Triceps", 3, 10, 15,
+      ["Skull Crushers", "Dumbbell Skull Crushers", "Overhead Tricep Extension", "Close-Grip Bench Press", "Kickbacks", "Diamond Push-Ups", "Dips (Triceps)", "JM Press"],
+      ["Tricep Pushdown", "Rope Pushdown", "Cable Overhead Extension"]),
+    coreSlot(["Plank", "Side Plank", "Hollow Body Hold", "Dead Bug", "Russian Twist"], []),
+    cardioSlot()
+  ] },
+  { day: 2, name: "Day 2 \u00b7 Pull + Core", slots: [
+    mainSlot("Barbell Row"),
+    splitSlot("vertical", "Vertical pull", 3, 8, 12,
+      ["Pull-Ups", "Chin-Ups", "Neutral-Grip Pull-Ups"],
+      ["Lat Pulldown", "Close-Grip Lat Pulldown", "Assisted Pull-Ups"]),
+    splitSlot("row2", "Row accessory", 3, 10, 12,
+      ["Dumbbell Row", "Chest-Supported Row", "Meadows Row", "T-Bar Row", "Inverted Row", "Pendlay Row"],
+      ["Seated Cable Row", "Machine Row"]),
+    splitSlot("rear", "Rear delts / traps", 3, 12, 15,
+      ["Reverse Fly", "Dumbbell Shrugs", "Barbell Shrugs", "Farmer's Carry"],
+      ["Face Pulls", "Reverse Pec Deck", "Cable Rear Delt Fly"]),
+    splitSlot("biceps", "Biceps", 3, 10, 12,
+      ["Barbell Curl", "EZ-Bar Curl", "Dumbbell Curl", "Alternating Dumbbell Curl", "Hammer Curl", "Incline Dumbbell Curl", "Concentration Curl", "Spider Curl", "Reverse Curl", "Preacher Curl"],
+      ["Cable Curl", "Bayesian Cable Curl"]),
+    coreSlot(["Hanging Leg Raise", "Hanging Knee Raise", "Lying Leg Raise", "V-Ups", "Sit-Ups", "Bicycle Crunch", "Ab Wheel"],
+      ["Cable Crunch", "Pallof Press", "Cable Woodchopper"]),
+    cardioSlot()
+  ] },
+  { day: 3, name: "Day 3 \u00b7 Legs + Core", slots: [
+    mainSlot("Squat"),
+    splitSlot("hinge", "Hinge", 3, 8, 10,
+      ["Romanian Deadlift", "Stiff-Leg Deadlift", "Single-Leg Romanian Deadlift", "Sumo Deadlift", "Good Mornings"]),
+    splitSlot("single", "Single leg", 2, 10, 12,
+      ["Walking Lunges", "Reverse Lunges", "Lunges", "Bulgarian Split Squat", "Step-Ups", "Goblet Squat"],
+      ["Leg Press", "Hack Squat"], { note: "Reps per leg" }),
+    splitSlot("posterior", "Hamstrings / glutes", 3, 10, 12,
+      ["Hip Thrust", "Glute Bridge", "Nordic Curl", "Kettlebell Swing"],
+      ["Lying Leg Curl", "Seated Leg Curl", "Cable Pull-Through"]),
+    splitSlot("calves", "Calves", 3, 12, 15,
+      ["Standing Calf Raise", "Single-Leg Calf Raise", "Tibialis Raise"],
+      ["Seated Calf Raise", "Leg Press Calf Raise"]),
+    coreSlot(["Dead Bug", "Bird Dog", "Side Plank", "Plank", "Hollow Body Hold", "Mountain Climbers", "Copenhagen Plank"], []),
+    cardioSlot()
+  ] }
+];
+
+// Its own generator, not rng(): a week's picks must come out the same every time
+function splitRng(weekStart, day, rerolls) { return mulberry32(fnv1a(`${weekStart}|${day}|${rerolls}`)); }
+
+// `avoid` lists names per slot id to leave out while there is anything else
+function pickSplit(day, weekStart, rerolls, avoid = {}) {
+  const roll = splitRng(weekStart, day, rerolls), picks = {}, used = new Set();
+  for (const s of SPLITS[day - 1].slots) {
+    let name = s.fixed;
+    if (!name) {
+      const skip = avoid[s.id] || [];
+      const unused = pool => pool.filter(n => !used.has(n));
+      const fresh = pool => unused(pool).filter(n => !skip.includes(n));
+      const pool = [fresh(s.free), fresh(s.machine), unused(s.free), unused(s.machine)].find(p => p.length) || s.free;
+      name = pool[Math.floor(roll() * pool.length)];
+    }
+    picks[s.id] = name;
+    used.add(name);
+  }
+  return picks;
+}
+
+// The plan exercises for a day's picks, one per slot
+function splitExercises(day, picks) {
+  return SPLITS[day - 1].slots.map(s => {
+    const name = picks[s.id];
+    return cleanPlanExercise({
+      name, sets: s.sets, repMin: s.repMin, repMax: s.repMax, timeMin: s.timeMin, timeMax: s.timeMax,
+      type: s.forceTime ? "time" : defaultType(name),
+      notes: s.id === "cardio" && INTERVAL_EXERCISES.includes(name) ? INTERVAL_NOTE : s.note
+    });
+  });
+}
+
+// The day's picks for this week (local Monday), generated the first time they're asked for
+function ensureSplitDay(day, now = new Date()) {
+  const splits = state.splits, week = localDay(weekStartOf(now)), old = splits.days[day];
+  // Imported picks could be missing a slot; those are drawn again
+  if (old && old.weekStart === week && SPLITS[day - 1].slots.every(s => old.picks[s.id])) return old.picks;
+  if (old && old.weekStart !== week) splits.lastWeek[day] = old.picks;
+  const picks = pickSplit(day, week, 0, avoidPicks(splits.lastWeek[day]));
+  splits.days[day] = { weekStart: week, rerolls: 0, picks };
+  save();
+  return picks;
+}
+
+// Draws the rotating slots again, leaving out what's there now and last week's
+function rerollSplitDay(day) {
+  ensureSplitDay(day);
+  const entry = state.splits.days[day];
+  entry.rerolls++;
+  entry.picks = pickSplit(day, entry.weekStart, entry.rerolls, avoidPicks(state.splits.lastWeek[day], entry.picks));
+  save();
+  return entry.picks;
+}
+
+// { slotId: [names] } from any number of picks
+function avoidPicks(...sets) {
+  const avoid = {};
+  for (const picks of sets) for (const [id, name] of Object.entries(picks || {})) (avoid[id] = avoid[id] || []).push(name);
+  return avoid;
 }
 
 // ---------- Import ----------

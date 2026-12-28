@@ -50,6 +50,7 @@ test('cleanState defaults and repairs every field', async () => {
       version: '1.0', hero: null, plan: [], log: [], bodyweight: [], gold: 0, bonusXp: 0, inventory: [],
       equipped: noGear,
       quests: { weekStart: '', bounties: [], missedDungeonWeeks: 0 },
+      splits: { next: 1, days: { 1: null, 2: null, 3: null }, lastWeek: { 1: null, 2: null, 3: null } },
       settings: { autoRecovery: true, lastPreset: 90, lastBackup: null, snoozeUntil: null, importedKeys: [], openRun: null }
     });
   }
