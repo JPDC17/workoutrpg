@@ -164,11 +164,11 @@ test('a deleted split dungeon is recreated by Start; other dungeons untouched', 
   await page.click(startBtn);
   assert.deepEqual(await exNames(page, 1), first);
   assert.equal(await page.evaluate(() => JSON.stringify(state.plan[0])), mine);
-  // exercises added by hand are replaced when that day is regenerated
+  // exercises added by hand stay for the rest of the week
   await back(page);
   await page.evaluate(() => state.plan[1].exercises.push(newExercise('Kickbacks')));
   await page.click(startBtn);
-  assert.deepEqual(await exNames(page, 1), first);
+  assert.deepEqual(await exNames(page, 1), [...first, 'Kickbacks']);
   assert.equal(await page.evaluate(() => JSON.stringify(state.plan[0])), mine);
   await browser.close();
 });
@@ -247,8 +247,8 @@ test('a removed exercise stays out for the week, can be added back, and returns 
   await page.click('#libDone');
   await back(page);
   await page.click(startBtn);
-  assert.deepEqual(await exNames(page, 1), first);
-  await remove(2);
+  assert.deepEqual(await exNames(page, 1), [...short, first[2]]);   // where the user put it
+  await remove(6);
   await back(page);
   await page.clock.setSystemTime(new Date(NEXT_MONDAY));
   await page.click(startBtn);

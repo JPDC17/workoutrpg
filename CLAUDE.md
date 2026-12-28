@@ -16,7 +16,7 @@ Design: `docs/superpowers/specs/2026-12-28-workoutrpg-design.md`. Tests: `node -
 - Adding exercises is by tapping only; search is optional.
 - Weekly split pools live in `SPLITS`: free weights and bodyweight go in `free` (machines and cables in `machine`, used only as a fallback), and every name must be in `LIBRARY`.
 - Storage: a single localStorage key, `workoutRpg`. The old app's keys `workoutPlan`, `workoutLog` and `workoutBodyweight` are read only, never written. Everything loaded or imported is cleaned first.
-- Every random roll goes through `rng()` so tests can seed it.
+- Every random roll goes through `rng()` so tests can seed it. Exception: `splitRng` is a separate seeded generator so weekly picks are reproducible.
 
 ## Speed rules (in the gym)
 
