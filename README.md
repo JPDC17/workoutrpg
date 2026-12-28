@@ -18,6 +18,14 @@ GitHub Pages. Data stays in your browser.
 7. **Chronicle** lists past workouts. Under **Settings** there you can export a backup (do this now and then: your data
    lives only in this browser), import a backup or an old-app file, sync from the old app, or reset everything.
 
+## Weekly splits
+
+The **Weekly split** card on **Dungeons** builds a 3-day split: Push + Core, Pull + Core and Legs + Core, each
+ending in cardio. The main lift stays the same (Bench Press, Barbell Row, Squat) and the other exercises change
+every week, free weights and bodyweight first. **Start** opens the next day, **Day 1/2/3** opens any of them, and
+**Reroll** redraws the next day's rotating exercises. Starting a day again refills its dungeon with that week's
+picks, so hand-made changes to it are replaced. A day with ticked sets is left alone until you clear or abandon it.
+
 ## Tests
 
 Browser tests use Node's built-in runner and Playwright:

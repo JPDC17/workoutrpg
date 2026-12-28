@@ -170,6 +170,16 @@
   #bountyStrip .done { display: inline-flex; align-items: center; gap: 2px; color: var(--gold); }
   #bountyStrip svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
+  /* Weekly split */
+  #splitCard { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; padding: 12px; }
+  #splitCard h3 { margin: 0; font-size: 18px; }
+  #splitCard p { margin: 0; font-weight: 700; }
+  #splitCard ul { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  #splitCard li { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 3px 0; }
+  #splitCard li span { color: var(--muted); }
+  #splitCard li strong { min-width: 0; text-align: right; }
+  .split-label { color: var(--muted); font-size: 13px; }
+
   /* Results */
   #results { text-align: center; }
   #results .day-label { margin: 0 0 12px; }
@@ -386,6 +396,7 @@
       <div id="backupNotice"></div>
       <div id="heroStrip" class="card"></div>
       <div id="bountyStrip"></div>
+      <div id="splitCard" class="card"></div>
       <h2>Dungeons</h2>
       <div id="days"></div>
       <div class="add-day">
@@ -473,7 +484,7 @@
 </div>
 
 <script>
-const APP_VERSION = "1.0";
+const APP_VERSION = "1.1";
 const STORAGE_KEY = "workoutRpg";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -666,7 +677,7 @@ function cleanPlanExercise(e) {
 
 // Training days (each one is a dungeon)
 function cleanPlan(data) {
-  const seenDays = new Set(), seen = new Set();
+  const seenDays = new Set(), seen = new Set(), seenSplits = new Set();
   return list(data).filter(isObj).map((d, i) => {
     let id = d.id ? String(d.id) : uid();
     while (seenDays.has(id)) id = uid();
@@ -684,7 +695,10 @@ function cleanPlan(data) {
         if (Array.isArray(rows)) session.sets[e.id] = rows.slice(0, 30).map(cleanSet);
       });
     }
-    return { id, name: d.name ? String(d.name) : "Day " + (i + 1), collapsed: !!d.collapsed, light: !!d.light, exercises, session };
+    const day = { id, name: d.name ? String(d.name) : "Day " + (i + 1), collapsed: !!d.collapsed, light: !!d.light, exercises, session };
+    // Which day of the 3-day split this dungeon is filled with, if any
+    if ([1, 2, 3].includes(d.split) && !seenSplits.has(d.split)) { day.split = d.split; seenSplits.add(d.split); }
+    return day;
   });
 }
 
@@ -999,6 +1013,7 @@ function duplicateDay(i) {
   copy.name += " (copy)";
   copy.collapsed = false;
   copy.session = null;
+  delete copy.split;                 // the original stays the split day
   copy.exercises.forEach(e => e.id = uid());
   state.plan.splice(i + 1, 0, copy);
   save(); renderDungeons();
@@ -1455,6 +1470,7 @@ function clearDungeon(dayIndex) {
   const loot = addLoot(items);
   day.session = null;
   day.light = false; // a per-run choice; the entry above keeps it
+  if (day.split) state.splits.next = day.split % 3 + 1;
   const bounties = payBounties();
   loot.kept.push(...bounties.loot.kept);
   loot.salvaged.push(...bounties.loot.salvaged);
@@ -1977,11 +1993,12 @@ const SPLITS = [
 // Its own generator, not rng(): a week's picks must come out the same every time
 function splitRng(weekStart, day, rerolls) { return mulberry32(fnv1a(`${weekStart}|${day}|${rerolls}`)); }
 
-// `avoid` lists names per slot id to leave out while there is anything else
-function pickSplit(day, weekStart, rerolls, avoid = {}) {
-  const roll = splitRng(weekStart, day, rerolls), picks = {}, used = new Set();
+// `avoid` lists names per slot id to leave out while there is anything else; `keep` has names per slot id
+// that stay as they are
+function pickSplit(day, weekStart, rerolls, avoid = {}, keep = {}) {
+  const roll = splitRng(weekStart, day, rerolls), picks = {}, used = new Set(Object.values(keep));
   for (const s of SPLITS[day - 1].slots) {
-    let name = s.fixed;
+    let name = s.fixed || keep[s.id];
     if (!name) {
       const skip = avoid[s.id] || [];
       const unused = pool => pool.filter(n => !used.has(n));
@@ -2007,15 +2024,30 @@ function splitExercises(day, picks) {
   });
 }
 
-// The day's picks for this week (local Monday), generated the first time they're asked for
+// What this week's picks for a day are (local Monday), without storing anything
+function peekSplitDay(day, now = new Date()) {
+  const week = localDay(weekStartOf(now)), old = state.splits.days[day];
+  const same = !!old && old.weekStart === week;
+  const last = !old || same ? state.splits.lastWeek[day] : old.picks;
+  if (!same) return { week, rerolls: 0, picks: pickSplit(day, week, 0, avoidPicks(last)), last, changed: true };
+  // Imported picks can be missing a slot or name something that isn't in it; only those are drawn again
+  const keep = {};
+  for (const s of SPLITS[day - 1].slots) {
+    const name = old.picks[s.id];
+    if (s.fixed ? name === s.fixed : s.free.includes(name) || s.machine.includes(name)) keep[s.id] = name;
+  }
+  if (Object.keys(keep).length === SPLITS[day - 1].slots.length) return { week, rerolls: old.rerolls, picks: old.picks, last, changed: false };
+  return { week, rerolls: old.rerolls, picks: pickSplit(day, week, old.rerolls, avoidPicks(last), keep), last, changed: true };
+}
+
+// The day's picks for this week, generated and saved the first time they're asked for
 function ensureSplitDay(day, now = new Date()) {
-  const splits = state.splits, week = localDay(weekStartOf(now)), old = splits.days[day];
-  // Imported picks could be missing a slot; those are drawn again
-  if (old && old.weekStart === week && SPLITS[day - 1].slots.every(s => old.picks[s.id])) return old.picks;
-  if (old && old.weekStart !== week) splits.lastWeek[day] = old.picks;
-  const picks = pickSplit(day, week, 0, avoidPicks(splits.lastWeek[day]));
-  splits.days[day] = { weekStart: week, rerolls: 0, picks };
-  save();
+  const { week, rerolls, picks, last, changed } = peekSplitDay(day, now);
+  if (changed) {
+    state.splits.lastWeek[day] = last;
+    state.splits.days[day] = { weekStart: week, rerolls, picks };
+    save();
+  }
   return picks;
 }
 
@@ -2034,6 +2066,60 @@ function avoidPicks(...sets) {
   const avoid = {};
   for (const picks of sets) for (const [id, name] of Object.entries(picks || {})) (avoid[id] = avoid[id] || []).push(name);
   return avoid;
+}
+
+// The index of the plan day that a split day fills, made (after the other split days) if there is none
+function splitDayIndex(day) {
+  const found = state.plan.findIndex(d => d.split === day);
+  if (found >= 0) return found;
+  const after = state.plan.reduce((at, d, i) => d.split ? i + 1 : at, 0) || state.plan.length;
+  state.plan.splice(after, 0, { id: uid(), name: SPLITS[day - 1].name, collapsed: false, light: false, exercises: [], session: null, split: day });
+  save();
+  return after;
+}
+
+// A run with ticked sets is never overwritten; says so with a banner
+function splitBusy(day) {
+  const d = state.plan.find(x => x.split === day);
+  const busy = !!d && !!d.session && Object.values(d.session.sets).some(rows => rows.some(s => s.done));
+  if (busy) toast("Finish or abandon Day " + day + " first.");
+  return busy;
+}
+
+// Fills the day's dungeon with this week's picks; false if a run is in the way
+function applySplit(day) {
+  if (splitBusy(day)) return false;
+  const picks = ensureSplitDay(day), plan = state.plan[splitDayIndex(day)];
+  const want = SPLITS[day - 1].slots.map(s => picks[s.id]);
+  if (plan.exercises.length === want.length && plan.exercises.every((e, k) => e.name === want[k])) return true;
+  plan.exercises = splitExercises(day, picks);
+  plan.session = null;
+  plan.light = false;
+  save();
+  return true;
+}
+
+function startSplit(day) {
+  if (applySplit(day)) openRun(splitDayIndex(day));
+}
+
+function rerollSplit(day) {
+  if (splitBusy(day)) return;
+  rerollSplitDay(day);
+  applySplit(day);
+  renderDungeons();
+}
+
+// The card on the Dungeons tab: the next day, what's in it this week, and any day on demand
+function renderSplitCard() {
+  const next = state.splits.next, { picks } = peekSplitDay(next);
+  el("splitCard").innerHTML = `
+    <h3>Weekly split</h3>
+    <p class="split-next">Next up: ${esc(SPLITS[next - 1].name)}</p>
+    <ul>${SPLITS[next - 1].slots.filter(s => !s.fixed).map(s => `<li><span>${s.label}</span> <strong>${esc(picks[s.id])}</strong></li>`).join("")}</ul>
+    <button type="button" class="btn primary" onclick="startSplit(${next})">Start</button>
+    <div class="row-buttons">${SPLITS.map(s => `<button type="button" class="btn" onclick="startSplit(${s.day})">Day ${s.day}</button>`).join("")}</div>
+    <button type="button" class="btn" onclick="rerollSplit(${next})">Reroll</button>`;
 }
 
 // ---------- Import ----------
@@ -2597,6 +2683,7 @@ function beginHero() {
 function renderDungeons() {
   renderBackupNotice();
   renderHeroStrip();
+  renderSplitCard();
   el("days").innerHTML = state.plan.length
     ? state.plan.map(renderDungeonCard).join("")
     : '<div class="card"><p class="muted">No dungeons yet. Add a day below.</p></div>';
@@ -2963,6 +3050,11 @@ function timeOptions(current) {
   return all.map(v => `<option value="${v}"${v === current ? " selected" : ""}>${fmtDur(v)}</option>`).join("");
 }
 
+function splitLabel(n) {
+  const entry = state.splits.days[n];
+  return `<span class="split-label">Split${entry ? " &middot; Week of " + esc(fmtDay(entry.weekStart)) : ""}</span>`;
+}
+
 function renderDungeonCard(day, i) {
   const icons = day.exercises.map(e => {
     const g = groupOf(e.category);
@@ -2980,6 +3072,7 @@ function renderDungeonCard(day, i) {
         <button type="button" class="day-title" onclick="toggleDay(${i})" aria-expanded="${!day.collapsed}">
           <span class="dungeon-name">${esc(dungeonName(day))}</span>
           <span class="day-label">${esc(day.name)}</span>
+          ${day.split ? splitLabel(day.split) : ""}
         </button>
       </div>
       <p class="foes"><span>${day.exercises.length === 1 ? "1 foe" : day.exercises.length + " foes"}</span>${day.light ? '<span class="light-badge">Light day</span>' : ""}</p>
