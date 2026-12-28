@@ -55,7 +55,7 @@
   nav.tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   /* One second banner: never takes focus or blocks a tap */
   #toast {
-    position: fixed; left: 50%; bottom: calc(var(--tabs-h) + 56px + env(safe-area-inset-bottom)); z-index: 20;
+    position: fixed; left: 50%; bottom: calc(var(--tabs-h) + 56px + env(safe-area-inset-bottom)); z-index: 30;
     transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px);
     background: var(--blood); border: 1px solid var(--gold); border-radius: 8px; padding: 8px 14px;
     font-weight: 600; text-align: center; pointer-events: none;
@@ -63,6 +63,91 @@
   }
   /* Only fade visibility on the way out, so the banner is there on the very first frame */
   #toast.show { visibility: visible; opacity: 1; transition: opacity .15s; }
+
+  /* Buttons and fields */
+  .btn {
+    min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: 8px; font-weight: 600;
+    background: transparent; border: 1px solid var(--line);
+  }
+  .btn.primary { background: var(--blood); border-color: var(--gold); }
+  .btn.danger { border-color: var(--ember); }
+  input {
+    font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    min-height: 44px; min-width: 0; padding: 8px 12px;
+  }
+  input::placeholder { color: var(--muted); }
+
+  /* Dungeon cards */
+  #days .card { margin-bottom: 12px; padding: 10px 12px 12px; }
+  .day-head { display: flex; align-items: center; gap: 4px; }
+  .handle {
+    flex: 0 0 44px; height: 44px; padding: 0; background: none; border: 0; color: var(--muted);
+    display: grid; place-items: center; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .handle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .day-title {
+    flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; text-align: left;
+    background: none; border: 0; padding: 4px 0;
+  }
+  .dungeon-name { font: 700 20px/1.2 var(--head); color: var(--gold); letter-spacing: .04em; }
+  .day-label { color: var(--text); }
+  .foes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; color: var(--muted); }
+  .light-badge { border: 1px solid var(--gold); border-radius: 999px; padding: 0 10px; color: var(--gold); font-size: 13px; }
+  .foe-icons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .foe-icon {
+    width: 34px; height: 34px; display: grid; place-items: center; border-radius: 6px;
+    border: 1px solid var(--g); background: rgba(232, 220, 192, .1); color: var(--g);
+  }
+  .foe-icon svg { width: 24px; height: 24px; fill: currentColor; }
+  .g-push { --g: var(--push); }
+  .g-pull { --g: var(--pull); }
+  .g-legs { --g: var(--legs); }
+  .g-core { --g: var(--core); }
+  .g-cardio { --g: var(--cardio); }
+  .g-custom { --g: var(--muted); }
+  .day-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .day-actions .btn { flex: 1 1 auto; }
+  .day-actions .wide { flex-basis: 100%; }
+  .add-day { display: flex; gap: 8px; }
+  .add-day input { flex: 1; }
+
+  /* Dragging */
+  body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+  body.is-dragging #days .card, body.is-dragging .exercise { transition: transform .15s; }
+  body.is-dragging .dragging {
+    position: relative; z-index: 5; transition: none; outline: 2px solid var(--gold);
+    box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .8);
+  }
+
+  /* Exercise picker */
+  body.sheet-open { overflow: hidden; }
+  #sheet { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .7); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet-panel {
+    background: var(--card); width: 100%; max-width: 480px; max-height: 90vh; display: flex; flex-direction: column;
+    border-radius: 14px 14px 0 0; border-top: 3px solid var(--gold); padding-bottom: env(safe-area-inset-bottom);
+    animation: sheetUp .2s ease-out;
+  }
+  @keyframes sheetUp { from { transform: translateY(40px); opacity: .5; } }
+  .sheet-top { padding: 12px 12px 4px; border-bottom: 1px solid var(--line); }
+  .title-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .title-row h2 { margin: 0; font-size: 20px; min-width: 0; overflow-wrap: anywhere; }
+  .sheet-top input { width: 100%; margin-top: 10px; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 6px; scrollbar-width: none; }
+  .chips button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
+  .chips button.on { background: var(--blood); border-color: var(--gold); }
+  .dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 2px; background: var(--g); box-shadow: 0 0 0 1px rgba(232, 220, 192, .4); }
+  #libList { overflow-y: auto; padding: 0 12px 24px; overscroll-behavior: contain; }
+  #libList h3 { margin: 16px 0 4px; font-size: 16px; border-left: 4px solid var(--g, var(--gold)); padding-left: 8px; }
+  #libList .muted { padding-top: 16px; }
+  .lib-item {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 8px 2px; text-align: left;
+    background: none; border: 0; border-bottom: 1px solid var(--line);
+  }
+  .lib-item .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .lib-item .note { font-size: 12px; color: var(--muted); }
+  .lib-item .add { flex: 0 0 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; }
+  .lib-item.in .add { background: var(--blood); border-color: var(--gold); }
+  .add svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 </style>
 </head>
 <body>
@@ -70,7 +155,11 @@
 <main>
   <section id="tab-dungeons">
     <h2>Dungeons</h2>
-    <div class="card"><p class="muted">No dungeons yet.</p></div>
+    <div id="days"></div>
+    <div class="add-day">
+      <input id="newDayName" placeholder="Name a day, e.g. Monday" aria-label="New day name" autocomplete="off">
+      <button type="button" class="btn primary" onclick="addDay()">+ Add day</button>
+    </div>
   </section>
   <section id="tab-quests" hidden>
     <h2>Quests</h2>
@@ -86,6 +175,21 @@
   </section>
 </main>
 <footer></footer>
+
+<!-- Exercise picker (add or swap) -->
+<div id="sheet" hidden onclick="if (event.target === this) closeLibrary()">
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-top">
+      <div class="title-row">
+        <h2 id="sheetTitle">Add monster</h2>
+        <button type="button" class="btn primary" id="libDone" onclick="closeLibrary()">Done</button>
+      </div>
+      <input id="libSearch" type="search" placeholder="Search (optional)" aria-label="Search exercises" autocomplete="off" oninput="lib.query = this.value; renderLibrary()">
+      <div class="chips" id="libChips"></div>
+    </div>
+    <div id="libList"></div>
+  </div>
+</div>
 
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -235,6 +339,60 @@ function cleanHero(h) {
   };
 }
 
+function cleanSet(s) {
+  const str = v => (v != null ? String(v) : "");
+  return { weight: s ? str(s.weight) : "", reps: s ? str(s.reps) : "", time: s ? str(s.time) : "", done: !!(s && s.done) };
+}
+
+function cleanPlanExercise(e) {
+  if (!e || typeof e !== "object" || !e.name) return null;
+  const name = String(e.name);
+  const libCat = categoryOf(name);
+  const legacyReps = num(e.reps);                       // old-app versions before 1.7 had one "reps" number
+  let repMin = num(e.repMin) ?? legacyReps ?? 8;
+  let repMax = num(e.repMax) ?? legacyReps ?? 12;
+  if (repMin > repMax) [repMin, repMax] = [repMax, repMin];
+  const [tMin, tMax] = defaultTime(name);
+  let timeMin = num(e.timeMin) ?? tMin, timeMax = num(e.timeMax) ?? tMax;
+  if (timeMin > timeMax) [timeMin, timeMax] = [timeMax, timeMin];
+  return {
+    id: e.id ? String(e.id) : uid(),
+    name,
+    // Library exercises always use the library's body part
+    category: libCat !== "Custom" ? libCat : (e.category ? String(e.category) : "Custom"),
+    type: TRACK_TYPES[e.type] ? e.type : defaultType(name),
+    sets: Math.max(1, Math.min(20, Math.round(num(e.sets) ?? (isCardio(name) ? 1 : 3)))),
+    repMin: Math.max(1, Math.round(repMin)),
+    repMax: Math.max(1, Math.round(repMax)),
+    timeMin: Math.max(1, Math.round(timeMin)),               // seconds
+    timeMax: Math.max(1, Math.round(timeMax)),
+    rir: e.rir != null ? String(e.rir) : "",
+    weight: e.weight != null ? String(e.weight) : "",   // planned weight, used as a hint when there's no history
+    notes: e.notes != null ? String(e.notes) : ""
+  };
+}
+
+// Training days (each one is a dungeon)
+function cleanPlan(data) {
+  const seenDays = new Set(), seen = new Set();
+  return list(data).filter(isObj).map((d, i) => {
+    let id = d.id ? String(d.id) : uid();
+    while (seenDays.has(id)) id = uid();
+    seenDays.add(id);
+    const exercises = list(d.exercises).map(cleanPlanExercise).filter(Boolean);
+    exercises.forEach(e => { while (seen.has(e.id)) e.id = uid(); seen.add(e.id); });
+    let session = null;
+    if (isObj(d.session) && isObj(d.session.sets)) {
+      session = { started: String(d.session.started || new Date().toISOString()), omen: text(d.session.omen), sets: {} };
+      exercises.forEach(e => {
+        const rows = d.session.sets[e.id];
+        if (Array.isArray(rows)) session.sets[e.id] = rows.slice(0, 30).map(cleanSet);
+      });
+    }
+    return { id, name: d.name ? String(d.name) : "Day " + (i + 1), collapsed: !!d.collapsed, light: !!d.light, exercises, session };
+  });
+}
+
 function cleanState(raw) {
   const s = isObj(raw) ? raw : {};
   const equipped = isObj(s.equipped) ? s.equipped : {};
@@ -243,7 +401,7 @@ function cleanState(raw) {
   return {
     version: APP_VERSION,
     hero: cleanHero(s.hero),
-    plan: list(s.plan),
+    plan: cleanPlan(s.plan),
     log: list(s.log),
     bodyweight: list(s.bodyweight),
     gold: count(s.gold),
@@ -281,7 +439,298 @@ function save() {
   }
 }
 
+// ---------- Workout core ----------
+// Days
+function addDay() {
+  const input = el("newDayName");
+  const name = input.value.trim() || "Day " + (state.plan.length + 1);
+  state.plan.push({ id: uid(), name, collapsed: false, light: false, exercises: [], session: null });
+  input.value = "";
+  save(); renderDungeons();
+}
+
+function deleteDay(i) {
+  if (!confirm("Delete " + state.plan[i].name + "?")) return;
+  state.plan.splice(i, 1);
+  save(); renderDungeons();
+}
+
+function renameDay(i) {
+  const name = prompt("New name for this day:", state.plan[i].name);
+  if (name && name.trim()) { state.plan[i].name = name.trim(); save(); renderDungeons(); }
+}
+
+function duplicateDay(i) {
+  const copy = JSON.parse(JSON.stringify(state.plan[i]));
+  copy.id = uid();
+  copy.name += " (copy)";
+  copy.collapsed = false;
+  copy.session = null;
+  copy.exercises.forEach(e => e.id = uid());
+  state.plan.splice(i + 1, 0, copy);
+  save(); renderDungeons();
+}
+
+function toggleDay(i) {
+  state.plan[i].collapsed = !state.plan[i].collapsed;
+  save(); renderDungeons();
+}
+
+function openRun(dayIndex) {} // the run screen is not built yet
+
+// Exercises
+function findEx(i, id) { return state.plan[i].exercises.find(e => e.id === id); }
+function newExercise(name) { return cleanPlanExercise({ name }); }
+
+// Exercise picker (add or swap)
+let lib = { mode: "add", day: 0, exId: null, group: "All", query: "", added: {} };
+
+function openLibrary(mode, i, exId) {
+  const ex = exId ? findEx(i, exId) : null;
+  const group = ex ? (LIBRARY[ex.category] ? "Similar" : "All") : (recentNames().length ? "Recent" : "All");
+  lib = { mode, day: i, exId: exId || null, group, query: "", added: {} };
+  el("libSearch").value = "";
+  el("sheet").hidden = false;
+  document.body.classList.add("sheet-open");
+  renderLibrary();
+  el("libList").scrollTop = 0;
+}
+
+// Exercises you've logged lately, newest first
+function recentNames() {
+  const out = [];
+  for (const entry of state.log) for (const e of list(entry && entry.exercises)) {
+    if (out.length >= 15) return out;
+    if (e && !out.includes(e.name) && categoryOf(e.name) !== "Custom") out.push(e.name);
+  }
+  return out;
+}
+
+function closeLibrary() {
+  el("sheet").hidden = true;
+  document.body.classList.remove("sheet-open");
+}
+
+function setLibGroup(g) { lib.group = g; renderLibrary(); el("libList").scrollTop = 0; }
+
+function pickFromLibrary(name) {
+  const i = lib.day, day = state.plan[i];
+  if (lib.mode === "swap") {
+    const ex = findEx(i, lib.exId);
+    const old = ex.name;
+    ex.name = name;
+    ex.category = categoryOf(name);
+    const oldType = ex.type;
+    ex.type = defaultType(name);
+    if (ex.type === "time" && oldType !== "time") [ex.timeMin, ex.timeMax] = defaultTime(name);
+    if (day.session) delete day.session.sets[ex.id];
+    closeLibrary();
+    save(); renderDungeons();
+    toast("Swapped " + old + " for " + name + ".");
+    return;
+  }
+  // Tapping something you just added takes it back out
+  if (lib.added[name]) {
+    const id = lib.added[name];
+    day.exercises = day.exercises.filter(e => e.id !== id);
+    if (day.session) delete day.session.sets[id];
+    delete lib.added[name];
+    save(); renderDungeons(); renderLibrary();
+    toast("Removed " + name + ".");
+    return;
+  }
+  if (day.exercises.some(e => e.name === name)) { toast(name + " is already in " + day.name + "."); return; }
+  const ex = newExercise(name);
+  day.exercises.push(ex);
+  day.collapsed = false;
+  lib.added[name] = ex.id;
+  save(); renderDungeons(); renderLibrary();
+  toast("Added " + name + ".");
+}
+
+// Drag to reorder (days, and exercises inside a day; works with touch and mouse)
+let drag = null;
+
+function dragStart(e, kind, i, k) {
+  if (e.button > 0 || drag) return;
+  e.preventDefault();
+  const container = kind === "day" ? el("days") : document.querySelector(`.day[data-day="${i}"] .ex-list`);
+  const items = [...container.children];
+  if (items.length < 2) return;
+  const from = kind === "day" ? i : k;
+  const rects = items.map(it => it.getBoundingClientRect());
+  drag = {
+    kind, i, from, to: from, items, el: items[from], pointerY: e.clientY,
+    tops: rects.map(r => r.top + scrollY), heights: rects.map(r => r.height),
+    startY: e.clientY + scrollY, raf: 0
+  };
+  drag.space = Math.max(0, drag.tops[1] - drag.tops[0] - drag.heights[0]);
+  drag.el.classList.add("dragging");
+  document.body.classList.add("is-dragging");
+  addEventListener("pointermove", dragMove, { passive: false });
+  addEventListener("pointerup", dragEnd);
+  addEventListener("pointercancel", dragEnd);
+  drag.raf = requestAnimationFrame(autoScroll);
+}
+
+function dragMove(e) {
+  if (!drag) return;
+  e.preventDefault();
+  drag.pointerY = e.clientY;
+  layoutDrag();
+}
+
+function layoutDrag() {
+  const d = drag;
+  const dy = d.pointerY + scrollY - d.startY;
+  d.el.style.transform = `translateY(${dy}px)`;
+  const center = d.tops[d.from] + d.heights[d.from] / 2 + dy;
+  d.to = d.items.filter((it, j) => j !== d.from && d.tops[j] + d.heights[j] / 2 < center).length;
+  const gap = d.heights[d.from] + d.space;
+  d.items.forEach((it, j) => {
+    if (j === d.from) return;
+    const shift = (d.from < j && j <= d.to) ? -gap : (d.to <= j && j < d.from) ? gap : 0;
+    it.style.transform = shift ? `translateY(${shift}px)` : "";
+  });
+}
+
+function autoScroll() {
+  if (!drag) return;
+  // Scroll when the finger is near the top, or just above the bottom bar
+  const y = drag.pointerY, top = 60, bottom = document.querySelector(".bottom").getBoundingClientRect().top - 30;
+  const speed = y < top ? -Math.min(20, Math.ceil((top - y) / 6)) : y > bottom ? Math.min(20, Math.ceil((y - bottom) / 6)) : 0;
+  if (speed) { scrollBy(0, speed); layoutDrag(); }
+  drag.raf = requestAnimationFrame(autoScroll);
+}
+
+function dragEnd() {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  cancelAnimationFrame(d.raf);
+  removeEventListener("pointermove", dragMove);
+  removeEventListener("pointerup", dragEnd);
+  removeEventListener("pointercancel", dragEnd);
+  document.body.classList.remove("is-dragging");
+  if (d.to !== d.from) {
+    const items = d.kind === "day" ? state.plan : state.plan[d.i].exercises;
+    const [moved] = items.splice(d.from, 1);
+    items.splice(d.to, 0, moved);
+    save();
+  }
+  renderDungeons();
+}
+
 // ---------- Rendering ----------
+// Placeholder family icons, one per muscle group
+function groupSvg(path) { return `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`; }
+const GROUP_ICON = {
+  push: groupSvg("M3 4l5 4h8l5-4-2 9-3 7H8l-3-7zM8 11l1 3 2-1zM16 11l-3 2 2 1z"),          // horned brute
+  pull: groupSvg("M12 2c5 0 7 4 7 9v11l-3-3-2 3-2-3-2 3-2-3-3 3V11c0-5 2-9 7-9zM8 10h3v3H8zM13 10h3v3h-3z"), // wraith
+  legs: groupSvg("M8 2h8v5h4l2 8h-4v7h-5v-6h-2v6H6v-7H2l2-8h4zM10 4v2h4V4z"),               // golem
+  core: groupSvg("M14 2l7 3-4 2v2c0 4-8 3-8 6 0 2 7 1 9 3 3 3-2 5-7 5-6 0-9-2-9-4 3 1 8 2 10 0-1-2-8-1-8-6 0-4 6-4 6-7z"), // serpent
+  cardio: groupSvg("M2 9l5-1 2-5 2 5h6l4-4 1 5-3 3-1 9h-3l-1-6h-4l-3 6H3l3-8z"),           // hound
+  custom: groupSvg("M12 2l10 10-10 10L2 12zM12 8l-4 4 4 4 4-4z")                            // unknown
+};
+
+// Dungeon names are picked from the day's id, so a day keeps its name
+const DUNGEON_ADJECTIVES = ["Ashen", "Sunken", "Hollow", "Forsaken", "Silent", "Bleeding", "Frozen", "Charred", "Buried",
+  "Shattered", "Weeping", "Iron", "Withered", "Gloomy", "Cursed", "Rotting", "Howling", "Black", "Crimson", "Forgotten",
+  "Drowned", "Thorned", "Molten", "Starless"];
+const DUNGEON_PLACES = ["Crypt", "Barrow", "Vault", "Catacomb", "Keep", "Spire", "Forge", "Warren", "Ossuary", "Cavern",
+  "Ruins", "Abbey", "Mine", "Sepulcher", "Grotto", "Bastion", "Cistern", "Undercroft", "Gaol", "Hall", "Tomb", "Den",
+  "Chasm", "Reliquary"];
+
+function fnv1a(s) {
+  let h = 0x811c9dc5;
+  for (let n = 0; n < s.length; n++) h = Math.imul(h ^ s.charCodeAt(n), 0x01000193) >>> 0;
+  return h;
+}
+function dungeonName(day) {
+  const h = fnv1a(String(day.id));
+  const adj = DUNGEON_ADJECTIVES[h % DUNGEON_ADJECTIVES.length];
+  return "The " + adj + " " + DUNGEON_PLACES[Math.floor(h / DUNGEON_ADJECTIVES.length) % DUNGEON_PLACES.length];
+}
+
+const GRIP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+const PLUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
+
+function renderDungeons() {
+  el("days").innerHTML = state.plan.length
+    ? state.plan.map(renderDungeonCard).join("")
+    : '<div class="card"><p class="muted">No dungeons yet. Add a day below.</p></div>';
+}
+
+function renderDungeonCard(day, i) {
+  const icons = day.exercises.map(e => {
+    const g = groupOf(e.category);
+    return `<span class="foe-icon g-${g}" data-group="${g}" title="${esc(e.name)}" role="img" aria-label="${esc(e.name)}">${GROUP_ICON[g]}</span>`;
+  }).join("");
+  const manage = day.collapsed ? "" : `
+        <button type="button" class="btn wide" onclick="openLibrary('add', ${i})">+ Add monster</button>
+        <button type="button" class="btn" onclick="renameDay(${i})">Rename</button>
+        <button type="button" class="btn" onclick="duplicateDay(${i})">Copy</button>
+        <button type="button" class="btn danger" onclick="deleteDay(${i})">Delete</button>`;
+  return `
+    <div class="card dungeon-card day" data-day="${i}">
+      <div class="day-head">
+        <button type="button" class="handle" onpointerdown="dragStart(event,'day',${i})" aria-label="Drag to reorder ${esc(day.name)}">${GRIP_SVG}</button>
+        <button type="button" class="day-title" onclick="toggleDay(${i})" aria-expanded="${!day.collapsed}">
+          <span class="dungeon-name">${esc(dungeonName(day))}</span>
+          <span class="day-label">${esc(day.name)}</span>
+        </button>
+      </div>
+      <p class="foes"><span>${day.exercises.length === 1 ? "1 foe" : day.exercises.length + " foes"}</span>${day.light ? '<span class="light-badge">Light day</span>' : ""}</p>
+      ${icons ? `<div class="foe-icons">${icons}</div>` : ""}
+      <div class="day-actions">
+        <button type="button" class="btn primary wide" onclick="openRun(${i})">Enter dungeon</button>${manage}
+      </div>
+    </div>`;
+}
+
+function renderLibrary() {
+  const day = state.plan[lib.day];
+  const current = lib.mode === "swap" ? findEx(lib.day, lib.exId) : null;
+  el("sheetTitle").textContent = current ? "Swap " + current.name : "Add to " + day.name;
+  const addedCount = Object.keys(lib.added).length;
+  el("libDone").textContent = addedCount ? `Done (${addedCount} added)` : "Done";
+
+  const recent = current ? [] : recentNames();
+  const groups = (current && LIBRARY[current.category] ? ["Similar"] : []).concat(recent.length ? ["Recent"] : [], ["All"], GROUPS);
+  el("libChips").innerHTML = groups.map(g => {
+    const gc = GROUPS.includes(g) ? "g-" + g.toLowerCase() : "";
+    return `<button type="button" class="btn ${gc}${g === lib.group ? " on" : ""}" onclick="setLibGroup('${g}')">${gc ? '<i class="dot"></i>' : ""}${g === "Similar" ? "Alternatives" : g}</button>`;
+  }).join("");
+
+  const q = lib.query.trim().toLowerCase();
+  const inDay = new Set(day.exercises.map(e => e.name));
+  const item = n => {
+    const has = inDay.has(n);
+    const note = lib.added[n] ? "in day &middot; tap to undo" : has ? "in day" : "";
+    return `<button type="button" class="lib-item g-${groupOf(categoryOf(n))}${has ? " in" : ""}" data-name="${esc(n)}">` +
+      `<i class="dot"></i><span class="name">${esc(n)}</span>${note ? `<span class="note">${note}</span>` : ""}` +
+      `<span class="add">${has ? CHECK_SVG : PLUS_SVG}</span></button>`;
+  };
+
+  let html = "";
+  if (!q && lib.group === "Recent") {
+    html = `<h3>Recently trained</h3>${recent.map(item).join("")}`;
+  } else {
+    for (const cat in LIBRARY) {
+      if (!q) {
+        if (lib.group === "Similar" && cat !== current.category) continue;
+        if (GROUPS.includes(lib.group) && !cat.startsWith(lib.group)) continue;
+      }
+      const names = LIBRARY[cat].filter(n =>
+        (!q || n.toLowerCase().includes(q) || cat.toLowerCase().includes(q)) && !(current && n === current.name));
+      if (!names.length) continue;
+      html += `<h3 class="g-${groupOf(cat)}">${esc(cat)}</h3>${names.map(item).join("")}`;
+    }
+  }
+  el("libList").innerHTML = html || '<p class="muted">No exercises match. Try another group or search.</p>';
+}
+
 function setTab(name) {
   for (const b of document.querySelectorAll("nav.tabs button")) {
     const on = b.dataset.tab === name;
@@ -295,6 +744,13 @@ function setTab(name) {
 // ---------- Start-up ----------
 for (const b of document.querySelectorAll("nav.tabs button")) b.addEventListener("click", () => setTab(b.dataset.tab));
 document.querySelector("footer").textContent = "Workout RPG - Version " + APP_VERSION;
+el("newDayName").addEventListener("keydown", e => { if (e.key === "Enter") addDay(); });
+el("libList").addEventListener("click", e => {
+  const item = e.target.closest(".lib-item");
+  if (item) pickFromLibrary(item.dataset.name);
+});
+addEventListener("keydown", e => { if (e.key === "Escape" && !el("sheet").hidden) closeLibrary(); });
+renderDungeons();
 setTab("dungeons");
 </script>
 </body>
