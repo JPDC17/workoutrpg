@@ -19,6 +19,8 @@
     --head: "Cinzel", Georgia, serif;
     --body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --tabs-h: 60px;
+    --bar-h: 45px; /* the recovery bar */
+    --bottom-h: calc(var(--tabs-h) + var(--bar-h));
   }
   /* Each campaign act tints the frames and the top of the vignette, using palette colours */
   body[data-act="1"] { --line: rgba(201, 160, 74, .35); --wash: rgba(201, 160, 74, .06); }
@@ -47,7 +49,7 @@
   .muted { color: var(--muted); margin: 0; }
   footer {
     text-align: center; color: var(--muted); font-size: 13px;
-    padding: 8px 12px calc(var(--tabs-h) + 24px + env(safe-area-inset-bottom));
+    padding: 8px 12px calc(var(--bottom-h) + 24px + env(safe-area-inset-bottom));
   }
   .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; }
   nav.tabs {
@@ -60,9 +62,24 @@
   }
   nav.tabs button[aria-current="page"] { color: var(--gold); box-shadow: inset 0 2px 0 var(--ember); }
   nav.tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  /* Recovery bar: one row above the tabs. The fill drains as the rest runs out. */
+  #recovery { position: relative; background: var(--card); border-top: 1px solid var(--line); }
+  #recovery.done { background: var(--ember); color: var(--bg); }
+  #recoveryFill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--blood); transition: width .25s linear; }
+  .recovery-row { position: relative; display: flex; max-width: 480px; margin: 0 auto; }
+  .recovery-row button {
+    flex: 1 1 0; min-width: 0; height: 44px; padding: 0; background: none; border: 0; font-weight: 600; font-size: 15px;
+  }
+  .recovery-row button[aria-pressed="true"] { color: var(--gold); box-shadow: inset 0 -3px 0 var(--gold); }
+  #recovery.done button { color: var(--bg); box-shadow: none; }
+  #recovery.done button[aria-pressed="true"] { box-shadow: inset 0 -3px 0 var(--bg); }
+  .recovery-row #pauseBtn { flex: 0 0 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+  #timerDisplay { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #pauseBtn svg { width: 12px; height: 12px; margin-top: 3px; fill: currentColor; }
+
   /* One second banner: never takes focus or blocks a tap */
   #toast {
-    position: fixed; left: 50%; bottom: calc(var(--tabs-h) + 56px + env(safe-area-inset-bottom)); z-index: 30;
+    position: fixed; left: 50%; bottom: calc(var(--bottom-h) + 12px + env(safe-area-inset-bottom)); z-index: 30;
     transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px);
     background: var(--blood); border: 1px solid var(--gold); border-radius: 8px; padding: 8px 14px;
     font-weight: 600; text-align: center; pointer-events: none;
@@ -215,7 +232,7 @@
   .bag-item svg { width: 60%; height: 60%; fill: var(--r); }
   .bag-item .worn { position: absolute; right: 3px; bottom: 0; font-size: 11px; font-weight: 700; color: var(--gold); }
   .bag-item[aria-expanded="true"], .gear-slot[aria-expanded="true"] { background: rgba(201, 160, 74, .18); }
-  .item-detail { grid-column: 1 / -1; margin-bottom: 8px; padding: 10px; background: var(--bg); border: 1px solid var(--r); border-radius: 8px; }
+  .item-detail { scroll-margin-bottom: calc(var(--bottom-h) + 16px); grid-column: 1 / -1; margin-bottom: 8px; padding: 10px; background: var(--bg); border: 1px solid var(--r); border-radius: 8px; }
   .item-detail .row-buttons { margin-top: 8px; }
   #tab-hero .wide-btn { width: 100%; }
   .ledger-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
@@ -233,7 +250,7 @@
   #lightBtn[aria-pressed="true"] { border-color: var(--gold); background: rgba(201, 160, 74, .18); color: var(--gold); }
   .run h2 { margin: 0; overflow-wrap: anywhere; }
   .run > .day-label { margin: 0 0 12px; overflow-wrap: anywhere; }
-  .exercise { padding: 6px 8px 8px; margin-bottom: 10px; scroll-margin: 8px 0 calc(var(--tabs-h) + 16px); }
+  .exercise { padding: 6px 8px 8px; margin-bottom: 10px; scroll-margin: 8px 0 calc(var(--bottom-h) + 16px); }
   .ex-head { display: flex; align-items: flex-start; gap: 2px; }
   .ex-head .handle { flex-basis: 44px; margin-left: -8px; }
   .ex-title { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 4px 0; }
@@ -296,6 +313,23 @@
   .shake { animation: shake .3s linear; }
   @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
   .run-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+
+  /* Chronicle and Settings */
+  #chronicle .card, #settings .card { margin-bottom: 12px; padding: 6px 12px 12px; }
+  #chronicle summary { display: flex; flex-direction: column; gap: 2px; font-weight: 400; }
+  .entry-name { font: 700 18px/1.25 var(--head); color: var(--gold); }
+  .entry-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .tag { border: 1px solid var(--line); border-radius: 999px; padding: 0 10px; font-size: 13px; color: var(--muted); }
+  .entry-loot { font-size: 14px; }
+  .entry-loot span { color: var(--r, var(--muted)); }
+  .entry-ex { border-top: 1px solid var(--line); padding: 6px 0; }
+  .entry-ex strong { display: block; }
+  .entry-ex .pr { margin-left: 3px; }
+  #chronicle details .btn { width: 100%; margin-top: 8px; }
+  #settings h3 { margin-top: 8px; font-size: 18px; }
+  #settings .btn { width: 100%; margin-top: 8px; }
+  #backupBanner { border: 1px solid var(--gold); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+  #backupBanner p { margin: 0; }
 
   /* Dragging */
   body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
@@ -373,7 +407,9 @@
   </section>
   <section id="tab-chronicle" hidden>
     <h2>Chronicle</h2>
-    <div class="card"><p class="muted">Nothing has been written yet.</p></div>
+    <div id="chronicle"></div>
+    <div id="settings"></div>
+    <input type="file" id="importInput" accept=".json" onchange="importPicked(this)" hidden>
   </section>
 </main>
 <footer></footer>
@@ -396,7 +432,18 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <div class="bottom">
-  <div id="recovery" hidden></div>
+  <div id="recovery">
+    <div id="recoveryFill" aria-hidden="true"></div>
+    <div class="recovery-row" role="group" aria-label="Recovery timer">
+      <button type="button" id="pauseBtn" onclick="togglePause()" aria-label="Pause"><span id="timerDisplay">0:00</span><svg viewBox="0 0 24 24" aria-hidden="true"><path id="pauseIcon" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <button type="button" data-preset="30" onclick="pickPreset(30)">30s</button>
+      <button type="button" data-preset="60" onclick="pickPreset(60)">60s</button>
+      <button type="button" data-preset="90" onclick="pickPreset(90)">90s</button>
+      <button type="button" data-preset="120" onclick="pickPreset(120)">2m</button>
+      <button type="button" onclick="resetTimer()" aria-label="Reset">&#8634;&#xFE0E;</button>
+      <button type="button" id="autoBtn" onclick="toggleAuto()" aria-pressed="true" title="Start recovery when a set is ticked">auto</button>
+    </div>
+  </div>
   <nav class="tabs">
     <button type="button" data-tab="dungeons">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V11a8 8 0 0 1 16 0v10M2 21h20M9 21v-9a3 3 0 0 1 6 0v9M12 10v11"/></svg>
@@ -1045,6 +1092,9 @@ function toggleDone(dayIndex, exId, n) {
     hitEffects(exId, before, after, setVolume(ex.type, set), crit);
     toast(crit ? "New PR on " + ex.name + "!" : questNews || "Set " + (n + 1) + " done.");
   }
+  // Last, so the rest never holds up the tick's feedback
+  lastTick = set.done ? { dayId: day.id, at: Date.now() } : null;
+  if (set.done && state.settings.autoRecovery) startRest(state.settings.lastPreset);
 }
 
 function addSetRow(i, id) {
@@ -1419,7 +1469,7 @@ function computeProgress(state, now = new Date()) {
 function deleteEntry(id) {
   if (!confirm("Delete this workout from the Chronicle?")) return;
   state.log = state.log.filter(e => e.id !== id);
-  save(); renderDungeons();
+  save(); renderAll();
 }
 
 // ---------- Loot ----------
@@ -1864,6 +1914,9 @@ function syncFromOldApp() {
   return { added };
 }
 
+// This game's own export, as opposed to a file from the old app
+const isGameSave = data => isObj(data) && !!cleanHero(data.hero) && Array.isArray(data.plan) && Array.isArray(data.log);
+
 // A file's text: this game's export replaces everything; an old-app export (a 1.0 array of days, or a
 // 2.x {plan, log, bodyweight}) is added to what's here. Returns false for anything else.
 function importFile(json) {
@@ -1871,7 +1924,7 @@ function importFile(json) {
   // Only reading the file is guarded: a fault further on must not be blamed on the file
   try {
     const data = JSON.parse(json);
-    if (isObj(data) && cleanHero(data.hero) && Array.isArray(data.plan) && Array.isArray(data.log)) backup = cleanState(data);
+    if (isGameSave(data)) backup = cleanState(data);
     else {
       const file = Array.isArray(data) ? { plan: data } : isObj(data) && Array.isArray(data.plan) ? data : {};
       old = { plan: cleanPlan(file.plan), log: cleanLog(file.log), bodyweight: cleanBody(file.bodyweight) };
@@ -1879,7 +1932,7 @@ function importFile(json) {
   } catch (e) {}
   if (backup) {
     state = backup;
-    runDayId = null; results = null; heroPick = null;
+    runDayId = null; results = null; heroPick = null; lastTick = null;
     finishImport();
     return { added: 0 };
   }
@@ -1912,6 +1965,116 @@ function deleteBodyweight(n) {
   if (!confirm("Delete this bodyweight entry?")) return;
   state.bodyweight.splice(n, 1);
   save(); renderBody();
+}
+
+// ---------- Timer ----------
+// The recovery bar. It counts down to a fixed end time, so it stays right even if the phone locks or you switch apps.
+const SWIFT_MS = 10000;
+let endTime = 0, timerTotal = 0, timerLeft = 0, pausedMs = 0, timerId = null, paused = false, audioCtx = null;
+let lastTick = null; // the set just ticked, until its rest has been counted
+
+function startTimer(seconds) {
+  unlockAudio();
+  clearInterval(timerId);
+  paused = false;
+  timerTotal = timerLeft = seconds;
+  endTime = Date.now() + seconds * 1000;
+  el("recovery").classList.remove("done");
+  setPauseButton(false);
+  timerId = setInterval(tick, 250);
+  showTime();
+}
+
+function tick() {
+  if (paused) return;
+  timerLeft = Math.ceil((endTime - Date.now()) / 1000);
+  showTime();
+  if (timerLeft <= 0) {
+    clearInterval(timerId); timerId = null;
+    el("recovery").classList.add("done");
+    beep();
+    if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+  }
+}
+
+function togglePause() {
+  if (!timerId) return;
+  paused = !paused;
+  if (paused) pausedMs = endTime - Date.now();      // remember exactly how much was left
+  else endTime = Date.now() + pausedMs;             // pick up where it left off
+  setPauseButton(paused);
+}
+
+function resetTimer() {
+  clearInterval(timerId); timerId = null; timerLeft = 0; paused = false;
+  el("recovery").classList.remove("done");
+  setPauseButton(false);
+  showTime();
+}
+
+function setPauseButton(isPaused) {
+  el("pauseIcon").setAttribute("d", isPaused ? "M7 4l13 8-13 8z" : "M6 4h4v16H6zM14 4h4v16h-4z"); // play / pause
+  el("pauseBtn").setAttribute("aria-label", isPaused ? "Resume" : "Pause");
+}
+
+function showTime() {
+  const t = Math.max(timerLeft, 0);
+  el("timerDisplay").textContent = Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+  const ms = !t ? 0 : paused ? pausedMs : endTime - Date.now();
+  el("recoveryFill").style.width = (timerTotal ? Math.max(0, Math.min(100, ms / timerTotal / 10)) : 0) + "%";
+}
+
+// Phones only allow sound that was started by a tap, so set audio up when a rest is started by one
+function unlockAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) {}
+}
+
+function beep() {
+  try {
+    if (!audioCtx) return;
+    [0, 0.4].forEach(start => {
+      const osc = audioCtx.createOscillator();
+      osc.frequency.value = 880;
+      osc.connect(audioCtx.destination);
+      osc.start(audioCtx.currentTime + start);
+      osc.stop(audioCtx.currentTime + start + 0.25);
+    });
+  } catch (e) {}
+}
+
+// A rest started by auto-recovery or a tapped preset
+function startRest(seconds) {
+  startTimer(seconds);
+  countSwiftRest();
+}
+
+// For the Swift omen: a rest started soon after a tick counts, once for that tick
+function countSwiftRest() {
+  const last = lastTick;
+  if (!last || Date.now() - last.at > SWIFT_MS) return;
+  lastTick = null;
+  const day = state.plan.find(d => d.id === last.dayId), session = day && day.session;
+  if (!session) return;
+  // Never more rests than ticked sets, so unticking and ticking again earns nothing
+  const ticked = Object.values(session.sets).flat().filter(s => s.done).length;
+  if (session.swiftRests >= ticked) return;
+  session.swiftRests++;
+  save();
+}
+
+function pickPreset(seconds) {
+  state.settings.lastPreset = seconds;
+  save(); renderRecovery();
+  startRest(seconds);
+}
+
+function toggleAuto() {
+  state.settings.autoRecovery = !state.settings.autoRecovery;
+  save(); renderRecovery();
+  if (!el("tab-chronicle").hidden) renderSettings();
 }
 
 // ---------- Rendering ----------
@@ -2014,8 +2177,141 @@ function actGoal(act, times) {
 function renderAll() {
   renderFirstRun();
   renderDungeons();
+  renderRecovery();
   if (!el("tab-hero").hidden) renderHero();
   if (!el("tab-quests").hidden) renderQuests();
+  if (!el("tab-chronicle").hidden) renderChronicle();
+}
+
+// Which preset auto-recovery will use, and whether it's on
+function renderRecovery() {
+  for (const b of el("recovery").querySelectorAll("[data-preset]")) b.setAttribute("aria-pressed", Number(b.dataset.preset) === state.settings.lastPreset);
+  el("autoBtn").setAttribute("aria-pressed", state.settings.autoRecovery);
+}
+
+// Chronicle: finished workouts, newest first. Which ones are unfolded is not saved.
+const openEntries = new Set();
+
+function loggedSet(type, s) {
+  const t = parseTime(s.time);
+  const value = type === "time" && t ? fmtDur(t) : (num(s.weight) > 0 ? s.weight + " \u00d7 " : "") + s.reps + (num(s.weight) > 0 ? "" : " reps");
+  return esc(value) + (s.pr ? '<span class="pr">CRIT</span>' : "");
+}
+
+// Loot is logged by id; what has since been salvaged has no name any more
+function lootNames(ids) {
+  const items = ids.map(id => state.inventory.find(i => i.id === id)).filter(Boolean);
+  const gone = ids.length - items.length;
+  return items.map(i => `<span class="r-${i.rarity}">${esc(i.name)}</span>`)
+    .concat(gone ? [`<span>${plural(gone, "salvaged item")}</span>`] : []).join(", ");
+}
+
+function renderEntry(e) {
+  return `
+    <details class="card" data-entry="${esc(e.id)}"${openEntries.has(e.id) ? " open" : ""} ontoggle="this.open ? openEntries.add(this.dataset.entry) : openEntries.delete(this.dataset.entry)">
+      <summary>
+        <span class="entry-name">${esc(e.dungeon || e.day)}</span>
+        <span class="muted">${e.dungeon ? esc(e.day) + " &middot; " : ""}${esc(fmtDate(e.date))}${e.light ? " &middot; Light day" : ""}</span>
+        <span class="entry-tags">
+          <strong>+${fmtNum(e.xp)} XP</strong>
+          ${e.crits ? `<span class="stamp">${e.crits} ${e.crits === 1 ? "CRIT" : "CRITS"}</span>` : ""}
+          ${e.imported ? '<span class="tag">Before the game</span>' : ""}
+        </span>
+        ${e.loot.length ? `<span class="entry-loot">Loot: ${lootNames(e.loot)}</span>` : ""}
+      </summary>
+      ${e.exercises.map(x => `<div class="entry-ex"><strong>${esc(x.name)}</strong>${x.sets.map(s => loggedSet(x.type, s)).join(", ")}${x.notes ? `<p class="muted">${esc(x.notes)}</p>` : ""}</div>`).join("")}
+      <button type="button" class="btn danger" onclick="deleteEntry(this.parentElement.dataset.entry)">Delete</button>
+    </details>`;
+}
+
+function renderChronicle() {
+  el("chronicle").innerHTML = state.log.map(renderEntry).join("") ||
+    '<div class="card"><p class="muted">Nothing has been written yet.</p></div>';
+  renderSettings();
+}
+
+// Settings and save files, at the bottom of the Chronicle
+const BACKUP_EVERY_DAYS = 7, SNOOZE_DAYS = 3;
+let settingsNote = ""; // the result of the last sync or import
+
+function renderSettings() {
+  const { lastBackup, snoozeUntil, autoRecovery } = state.settings;
+  const now = Date.now(), last = lastBackup ? Date.parse(lastBackup) : null;
+  const due = (state.log.length || state.bodyweight.length) && !(snoozeUntil && now < Date.parse(snoozeUntil)) &&
+    (!last || now - last > BACKUP_EVERY_DAYS * DAY_MS);
+  const banner = due ? `
+    <div id="backupBanner">
+      <p>${last ? `It's been ${Math.floor((now - last) / DAY_MS)} days since your last backup.` : "You haven't backed up yet. Your hero is only saved in this browser."} Export a copy to keep your workouts safe.</p>
+      <button type="button" class="btn primary" onclick="exportData()">Back up now</button>
+      <button type="button" class="btn" onclick="snoozeBackup()">Remind me later</button>
+    </div>` : "";
+  el("settings").innerHTML = `
+    <div class="card">
+      <h3>Settings</h3>
+      ${banner}
+      <p class="muted">${last ? "Last backup: " + esc(fmtDate(lastBackup)) + "." : "Not backed up yet."}</p>
+      <button type="button" class="btn" onclick="exportData()">Export to file</button>
+      <button type="button" class="btn" onclick="el('importInput').click()">Import from file</button>
+      <button type="button" class="btn" onclick="syncNow()">Sync from the old app</button>
+      ${settingsNote ? `<p role="status">${esc(settingsNote)}</p>` : ""}
+      <button type="button" class="btn" onclick="toggleAuto()" aria-pressed="${autoRecovery}">Auto-recovery: ${autoRecovery ? "on" : "off"}</button>
+      <button type="button" class="btn danger" onclick="resetAll()">Reset everything</button>
+    </div>`;
+}
+
+function snoozeBackup() {
+  state.settings.snoozeUntil = new Date(Date.now() + SNOOZE_DAYS * DAY_MS).toISOString();
+  save(); renderSettings();
+}
+
+function exportData() {
+  // Noted first, so the file holds the same state as the phone
+  state.settings.lastBackup = new Date().toISOString();
+  state.settings.snoozeUntil = null;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+  a.download = "workout-rpg-" + todayStr() + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000); // releasing it straight away can cancel the download in some browsers
+  save(); renderSettings();
+}
+
+// Shows the result of a sync or import, as a banner and under the buttons
+function announce(message) {
+  settingsNote = message;
+  renderSettings();
+  toast(message);
+}
+const added = n => "Added " + plural(n, "workout");
+
+function syncNow() {
+  announce(added(syncFromOldApp().added) + " from the old app.");
+}
+
+async function importPicked(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const json = await file.text();
+  input.value = ""; // so the same file can be picked again
+  let whole = false;
+  try { whole = isGameSave(JSON.parse(json)); } catch (e) {}
+  if (whole && !confirm("Replace everything on this phone with the save in this file?")) return;
+  const result = importFile(json);
+  if (result) announce(whole ? "Save loaded." : added(result.added) + ".");
+}
+
+function resetAll() {
+  if (!confirm("Reset everything? Your hero, dungeons, Chronicle and loot will be deleted.")) return;
+  if (!confirm("This cannot be undone. Really delete it all?")) return;
+  state = cleanState(null);
+  runDayId = null; results = null; heroPick = null; lastTick = null; settingsNote = "";
+  firstPick = { archetype: "warden", bring: true };
+  openCards.clear(); openPlans.clear(); openEntries.clear();
+  resetTimer();
+  ensureWeek(new Date());
+  save();
+  setTab("dungeons");
+  renderAll();
 }
 
 // The first-run screen covers the app until there is a hero
@@ -2503,6 +2799,7 @@ function setTab(name) {
   }
   if (name === "hero") renderHero();
   if (name === "quests") { ensureWeek(new Date()); renderQuests(); }
+  if (name === "chronicle") renderChronicle();
   window.scrollTo(0, 0);
 }
 
@@ -2519,6 +2816,7 @@ addEventListener("keydown", e => { if (e.key === "Escape" && !el("sheet").hidden
 let shownDay = todayStr();
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
+  if (timerId) tick(); // the rest may have run out while the phone was asleep
   const rolled = ensureWeek(new Date());
   if (!rolled && shownDay === todayStr()) return;
   shownDay = todayStr();
@@ -2527,6 +2825,7 @@ document.addEventListener("visibilitychange", () => {
 });
 ensureWeek(new Date());
 renderDungeons();
+renderRecovery();
 setTab("dungeons");
 renderFirstRun();
 </script>

@@ -4,6 +4,20 @@ A dark-fantasy dungeon game that tracks real workouts: each training day is a du
 and every ticked set is a hit. It is one self-contained `index.html` (no build step), made for phones and served with
 GitHub Pages. Data stays in your browser.
 
+## How to play
+
+1. Name your hero and pick a look. If the old workout app was used on this site, you can bring your history along.
+2. On **Dungeons**, add a training day and tap **+ Add monster** to fill it with exercises.
+3. **Enter dungeon**, open a monster and tick (&#10003;) each set you do. An empty tick fills in last time's numbers.
+   Match last session's total to slay the monster; a personal record is a critical hit. Use **Light day** for deloads.
+4. The bar above the tabs is your rest timer. Tap a time to start it; with **auto** on, every tick starts the last one.
+   Tap the clock to pause or resume.
+5. **Clear dungeon** to finish: XP, gold and loot.
+6. **Quests** holds the weekly bounties, daily omens and the campaign (train 3 or more times a week to build a streak).
+   **Hero** has your level, gear and bodyweight ledger.
+7. **Chronicle** lists past workouts. Under **Settings** there you can export a backup (do this now and then: your data
+   lives only in this browser), import a backup or an old-app file, sync from the old app, or reset everything.
+
 ## Tests
 
 Browser tests use Node's built-in runner and Playwright:
