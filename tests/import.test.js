@@ -42,7 +42,7 @@ test('first run creates the hero and grants a starter weapon', async () => {
   assert.deepEqual(got, ['Kael', 'hexblade', [['weapon', 'common']]]);
   assert.ok(await page.isHidden('#firstRun'));
   await page.click('nav.tabs [data-tab="hero"]');
-  assert.match(await page.textContent('#heroSheet'), /Hexblade/);
+  assert.match(await page.textContent('#heroSheet'), /Hexknight/);
   assert.deepEqual(errors, []);
   await browser.close();
 });

@@ -604,7 +604,7 @@ const PORTRAIT_SVG = {
 const ARCHETYPES = {
   warden: { title: "Warden", svg: PORTRAIT_SVG.warden },
   reaver: { title: "Reaver", svg: PORTRAIT_SVG.reaver },
-  hexblade: { title: "Hexblade", svg: PORTRAIT_SVG.hexblade }
+  hexblade: { title: "Hexknight", svg: PORTRAIT_SVG.hexblade }
 };
 const SLOTS = ["weapon", "helm", "chest", "gloves", "boots", "amulet", "ring"];
 const STATS = ["strength", "grip", "vitality", "endurance"];
@@ -1816,7 +1816,7 @@ function runOmen(day) {
     omenFor(day, s && !isNaN(new Date(s.started)) ? localDay(s.started) : todayStr());
 }
 
-// goal(progress, times) -> [have, need]; `times` doubles the milestone for each Torment rank
+// goal(progress, times) -> [have, need]; `times` doubles the milestone for each Descent rank
 const CAMPAIGN = [
   { name: "The Sunken Barrow", boss: "The Barrow King", goal: (p, times = 1) => [p.workouts, 8 * times] },
   { name: "The Weeping Halls", boss: "The Mourning Abbess", goal: (p, times = 1) => [p.sets, 150 * times] },
@@ -1832,15 +1832,15 @@ const CAMPAIGN = [
   }
 ];
 
-// Better loot for each act beaten; Torment ranks don't stack it
+// Better loot for each act beaten; Descent ranks don't stack it
 const lootActs = progress => Math.min(CAMPAIGN.length, campaignState(progress).done);
 
-// The first act not yet beaten. `done` is how many acts have been beaten, over all Torment ranks.
+// The first act not yet beaten. `done` is how many acts have been beaten, over all Descent ranks.
 function campaignState(progress) {
   for (let done = 0; ; done++) {
-    const act = done % CAMPAIGN.length, torment = Math.floor(done / CAMPAIGN.length);
-    const [have, need] = CAMPAIGN[act].goal(progress, 2 ** torment);
-    if (!(have >= need)) return { act, torment, have, need, done };
+    const act = done % CAMPAIGN.length, descent = Math.floor(done / CAMPAIGN.length);
+    const [have, need] = CAMPAIGN[act].goal(progress, 2 ** descent);
+    if (!(have >= need)) return { act, descent, have, need, done };
   }
 }
 
@@ -2185,12 +2185,12 @@ function renderQuests() {
     ${state.quests.bounties.map(b => renderBountyCard(b, entries)).join("")}
     <h3>Today's omens</h3>
     <div class="card">${state.plan.map(d => `<strong>${esc(d.name)}</strong>${omenHtml(d)}`).join("") || '<p class="muted">Add a day to see its omen.</p>'}</div>
-    <h3>Campaign${c.torment ? " &middot; Torment " + c.torment : ""}</h3>
+    <h3>Campaign${c.descent ? " &middot; Descent " + c.descent : ""}</h3>
     <div class="card">
       <div class="quest-head"><span>Act ${c.act + 1}: ${act.name}</span><span>${fmtNum(have)} / ${fmtNum(c.need)}</span></div>
       <p class="muted">Boss: ${act.boss}</p>
       <div class="boss-hp" aria-hidden="true"><i style="width:${(c.need - have) / c.need * 100}%"></i></div>
-      <p class="muted">${actGoal(c.act, 2 ** c.torment)}</p>
+      <p class="muted">${actGoal(c.act, 2 ** c.descent)}</p>
       <ol class="acts">${CAMPAIGN.map((a, k) => `<li${k === c.act ? ' class="now"' : ""}>Act ${k + 1}: ${a.name}${k < c.act ? " (beaten)" : ""}</li>`).join("")}</ol>
     </div>
     <h3>Streak</h3>

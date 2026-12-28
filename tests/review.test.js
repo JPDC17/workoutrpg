@@ -145,3 +145,27 @@ test('monster health follows the last non-light session; Last and suggestions fo
   assert.deepEqual(errors, []);
   await browser.close();
 });
+
+test('ranks past Act V are called Descent and the third look Hexknight; a saved hexblade still loads', async () => {
+  const many = Array.from({ length: 70 }, (_, k) => past(k + 1, String(100 + 70 - k), {
+    exercises: [{ name: 'Bench Press', type: 'weight', sets: [1, 2, 3].map(() => set(String(100 + 70 - k), '10', true)) }]
+  }));
+  const { browser, page, errors } = await openApp({
+    quests: true, state: { hero: { name: 'Kael', archetype: 'hexblade' }, plan: [bench()], log: many }
+  });
+  assert.equal(await page.evaluate(() => state.hero.archetype), 'hexblade');
+  const rendered = () => page.evaluate(() => [document.body.innerText,
+    ...[...document.querySelectorAll('[aria-label], [placeholder], [title]')].map(e => e.getAttribute('aria-label') || e.title || e.placeholder)].join('\n'));
+  let all = '';
+  for (const tab of ['dungeons', 'quests', 'hero', 'chronicle']) {
+    await page.click(`nav.tabs [data-tab="${tab}"]`);
+    all += await rendered();
+  }
+  await page.evaluate(() => { state.hero = null; renderFirstRun(); });
+  all += await rendered();
+  assert.match(all, /Descent 1/i);
+  assert.match(all, /Hexknight/);
+  assert.doesNotMatch(all, /torment|hexblade/i);
+  assert.deepEqual(errors, []);
+  await browser.close();
+});

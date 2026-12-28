@@ -235,16 +235,16 @@ test('omen effects add rewards; weakness halves the boss health; swift rests are
   await browser.close();
 });
 
-test('campaign: act advances at 8 workouts and body[data-act] changes; torment doubles goals after act 5', async () => {
+test('campaign: act advances at 8 workouts and body[data-act] changes; descent doubles goals after act 5', async () => {
   const log = Array.from({ length: 7 }, () => entry('2026-10-05T10:00:00.000Z'));
   const { browser, page, errors } = await open({ ...NOW, state: { log } });
   const campaign = () => page.evaluate(() => campaignState(computeProgress(state)));
-  assert.deepEqual(await campaign(), { act: 0, torment: 0, have: 7, need: 8, done: 0 });
+  assert.deepEqual(await campaign(), { act: 0, descent: 0, have: 7, need: 8, done: 0 });
   assert.equal(await page.getAttribute('body', 'data-act'), '1');
   const tint = () => page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--line'));
   const first = await tint();
   await page.evaluate(() => { state.log.push(state.log[0]); renderDungeons(); });
-  assert.deepEqual(await campaign(), { act: 1, torment: 0, have: 8, need: 150, done: 1 });
+  assert.deepEqual(await campaign(), { act: 1, descent: 0, have: 8, need: 150, done: 1 });
   assert.equal(await page.getAttribute('body', 'data-act'), '2');
   assert.notEqual(await tint(), first);
   const got = await page.evaluate(() => {
@@ -257,11 +257,11 @@ test('campaign: act advances at 8 workouts and body[data-act] changes; torment d
       p({ workouts: 960, sets: 1e6, crits: 1e4, bestStreak: 500 })
     ].map(campaignState);
   });
-  assert.deepEqual(got[0], { act: 3, torment: 0, have: 3, need: 4, done: 3 });
+  assert.deepEqual(got[0], { act: 3, descent: 0, have: 3, need: 4, done: 3 });
   assert.equal(got[1].act, 4);
   assert.deepEqual([got[2].act, got[2].have, got[2].need], [4, 30, 60]);
-  assert.deepEqual(got[3], { act: 1, torment: 1, have: 150, need: 300, done: 6 });
-  assert.ok(got[4].torment >= 4 && got[4].done === got[4].torment * 5 + got[4].act);
+  assert.deepEqual(got[3], { act: 1, descent: 1, have: 150, need: 300, done: 6 });
+  assert.ok(got[4].descent >= 4 && got[4].done === got[4].descent * 5 + got[4].act);
   assert.deepEqual(errors, []);
   await browser.close();
 });
@@ -398,7 +398,7 @@ test('results show every bounty with its progress, finished ones marked', async 
   await browser.close();
 });
 
-test('the act loot bonus stops at five acts, however many Torment ranks are beaten', async () => {
+test('the act loot bonus stops at five acts, however many Descent ranks are beaten', async () => {
   // 60 workouts of 3 PR sets, three in each of 20 weeks: enough for all five acts and beyond
   const log = Array.from({ length: 60 }, (_, n) => entry(new Date(Date.UTC(2026, 6, 6 + 7 * Math.floor(n / 3), 10)).toISOString(),
     { exercises: [logged('Bench Press', [1, 2, 3].map(() => set('100', '5', true)))] }));
