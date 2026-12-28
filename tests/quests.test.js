@@ -307,3 +307,54 @@ test('quests screen shows the campaign boss and streak and fits 320px', async ()
   assert.deepEqual(errors, []);
   await browser.close();
 });
+
+test('home screen sums up the bounties, updates after ticks and clearing, and opens Quests', async () => {
+  const { browser, page, errors } = await open({ ...NOW, viewport: { width: 320, height: 640 }, state: {
+    plan: [day('d1', ['Squat'])],
+    quests: quests([bounty('dungeons'), bounty('slay', { group: 'legs', target: 1 }), bounty('sets', { target: 40 })])
+  } });
+  const strip = page.locator('#bountyStrip button');
+  const text = async () => (await strip.textContent()).replace(/\s+/g, ' ').trim();
+  assert.equal(await text(), 'Bounties 0/3 \u00b7 0/1 \u00b7 0/40');
+  assert.ok((await strip.boundingBox()).height >= 44);
+  assert.ok((await strip.boundingBox()).y > (await page.locator('#heroStrip').boundingBox()).y);
+  await page.click('text=Enter dungeon');
+  await page.click(`${card('Squat')} .ex-title`);
+  for (const n of [1, 2]) await page.click(`${card('Squat')} [aria-label="Set ${n} done"]`);
+  await page.click('#run >> text=Back');
+  assert.equal(await text(), 'Bounties 0/3 \u00b7 1/1 \u00b7 2/40');
+  assert.equal(await strip.locator('.done').count(), 1);
+  await page.click('text=Enter dungeon');
+  await page.click('#run >> text=Clear dungeon');
+  await page.click('#results >> text=Return');
+  assert.equal(await text(), 'Bounties 1/3 \u00b7 1/1 \u00b7 2/40');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await strip.click();
+  assert.ok(await page.isVisible('#tab-quests'));
+  assert.deepEqual(errors, []);
+  await browser.close();
+});
+
+test('a PR banner is never replaced, and the set count only interrupts at tens and when done', async () => {
+  const history = entry('2026-12-14T10:00:00.000Z', { exercises: [logged('Squat', [set('100', '5')])] });
+  const { browser, page, errors } = await open({ ...NOW, state: {
+    log: [history], plan: [{ id: 'd1', name: 'd1', exercises: [{ id: 'sq', name: 'Squat', sets: 12 }] }],
+    quests: quests([bounty('dungeons'), bounty('sets', { target: 40 }), bounty('crit', { group: 'legs', target: 1 })])
+  } });
+  await page.click('text=Enter dungeon');
+  await page.click(`${card('Squat')} .ex-title`);
+  const tick = async (n, weight) => {
+    await page.fill(`${card('Squat')} [aria-label="Set ${n} weight"]`, weight);
+    await page.click(`${card('Squat')} [aria-label="Set ${n} done"]`);
+    return page.textContent('#toast');
+  };
+  assert.equal(await tick(1, '120'), 'New PR on Squat!');   // moves the crit and set bounties
+  assert.equal(await tick(2, '90'), 'Set 2 done.');
+  for (let n = 3; n <= 9; n++) await tick(n, '90');
+  assert.equal(await tick(10, '90'), 'Bounty 10/40 \u00b7 Tick sets');
+  assert.equal(await tick(11, '90'), 'Set 11 done.');
+  await page.evaluate(() => { state.quests.bounties[1].target = 12; });
+  assert.equal(await tick(12, '90'), 'Bounty 12/12 \u00b7 Tick sets');
+  assert.deepEqual(errors, []);
+  await browser.close();
+});

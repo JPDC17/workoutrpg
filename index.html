@@ -132,6 +132,12 @@
   .xp > i { display: block; height: 100%; background: var(--gold); }
   .xp-text { text-align: right; font-size: 13px; color: var(--muted); }
 
+  /* Bounty summary under the hero strip */
+  #bountyStrip button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; width: 100%; margin-bottom: 14px; }
+  #bountyStrip .label { font-family: var(--head); color: var(--gold); text-transform: uppercase; letter-spacing: .04em; }
+  #bountyStrip .done { display: inline-flex; align-items: center; gap: 2px; color: var(--gold); }
+  #bountyStrip svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
   /* Results */
   #results { text-align: center; }
   #results .day-label { margin: 0 0 12px; }
@@ -322,6 +328,7 @@
   <section id="tab-dungeons">
     <div id="dungeonList">
       <div id="heroStrip" class="card"></div>
+      <div id="bountyStrip"></div>
       <h2>Dungeons</h2>
       <div id="days"></div>
       <div class="add-day">
@@ -1007,7 +1014,7 @@ function toggleDone(dayIndex, exId, n) {
   if (set.done) {
     const after = monsterState(day, ex), crit = after.crits[n];
     hitEffects(exId, before, after, setVolume(ex.type, set), crit);
-    toast(questNews || (crit ? "New PR on " + ex.name + "!" : "Set " + (n + 1) + " done."));
+    toast(crit ? "New PR on " + ex.name + "!" : questNews || "Set " + (n + 1) + " done.");
   }
 }
 
@@ -1615,9 +1622,12 @@ function bountyName(b) {
 }
 const bountyCount = (b, n) => b.kind === "hold" ? fmtDur(n) + "/" + fmtDur(b.target) : n + "/" + b.target;
 
-// The banner for the first bounty a tick has moved on; group bounties come before the catch-all set count
+// The banner for the first bounty a tick has moved on; group bounties come before the catch-all set count,
+// which moves on every tick and so only speaks up at each ten and when it's done
 function bountyNews(before, after) {
-  const b = state.quests.bounties.filter(x => after[x.id] > before[x.id]).sort((x, y) => (x.kind === "sets") - (y.kind === "sets"))[0];
+  const b = state.quests.bounties
+    .filter(x => after[x.id] > before[x.id] && (x.kind !== "sets" || after[x.id] % 10 === 0 || after[x.id] >= x.target))
+    .sort((x, y) => (x.kind === "sets") - (y.kind === "sets"))[0];
   return b ? `Bounty ${bountyCount(b, after[b.id])} \u00b7 ${bountyName(b)}` : "";
 }
 
@@ -1855,6 +1865,18 @@ function renderHeroStrip() {
     </div>
     <div class="xp" aria-hidden="true"><i style="width:${p.into / p.need * 100}%"></i></div>
     <div class="xp-text">${fmtNum(p.into)} / ${fmtNum(p.need)} XP</div>`;
+  renderBountyStrip();
+}
+
+// One line on the home screen: every bounty's count, finished ones ticked
+function renderBountyStrip() {
+  const bounties = state.quests.bounties, entries = liveEntries();
+  const counts = bounties.map(b => {
+    const n = b.paid ? b.target : Math.min(liveProgress(b, entries), b.target);
+    return n >= b.target ? `<span class="done">${bountyCount(b, n)}${CHECK_SVG}</span>` : `<span>${bountyCount(b, n)}</span>`;
+  }).join(" &middot; ");
+  el("bountyStrip").innerHTML = bounties.length
+    ? `<button type="button" class="btn" onclick="setTab('quests')"><span class="label">Bounties</span> ${counts}</button>` : "";
 }
 
 // The results of the last cleared dungeon (not saved: after a reload you're back at the list)
