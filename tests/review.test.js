@@ -30,7 +30,7 @@ test('Light day lasts for one run: the entry keeps it, the next run starts at fu
   await page.click('#results >> text=Return');
   await page.click('text=Enter dungeon');
   assert.equal(await page.getAttribute('#lightBtn', 'aria-pressed'), 'false');
-  assert.equal(await hp(page), '0 / 1,000');            // the light session's one set
+  assert.equal(await hp(page), '0 / 3,000');            // full health, from before the light run
   await page.click('#lightBtn');
   await page.click(`${card('Bench Press')} .ex-title`);
   await tick(page, 'Bench Press', 1);
@@ -126,6 +126,22 @@ test('a failed import replaces the note left by an earlier one', async () => {
   await pick('not a save');
   await page.waitForSelector('#settings [role="status"]:has-text("That file is not a workout save.")', { timeout: 3000 });
   assert.doesNotMatch(await page.textContent('#settings'), /Save loaded/);
+  assert.deepEqual(errors, []);
+  await browser.close();
+});
+
+test('monster health follows the last non-light session; Last and suggestions follow the latest', async () => {
+  const light = past(1, '70', { light: true });
+  const { browser, page, errors } = await openApp({ state: { plan: [bench()], log: [light, past(3, '100')] } });
+  await page.click('text=Enter dungeon');
+  assert.equal(await hp(page), '0 / 3,000');
+  assert.match(await page.textContent(`${card('Bench Press')} .ex-last`), /Last: 70 × 10, 10, 10/);
+  await page.click(`${card('Bench Press')} .ex-title`);
+  assert.equal(await page.getAttribute(`${card('Bench Press')} [aria-label="Set 1 weight"]`, 'placeholder'), '70');
+  await page.click('#lightBtn');
+  assert.equal(await hp(page), '0 / 2,100');                         // 70% of the full day, not of the easy one
+  // With nothing but light sessions, the latest one is all there is
+  assert.equal(await page.evaluate(() => { state.log = [state.log[0]]; return monsterHealth(state.plan[0].exercises[0], false); }), 2100);
   assert.deepEqual(errors, []);
   await browser.close();
 });

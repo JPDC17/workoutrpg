@@ -845,9 +845,9 @@ function forType(type, s) {
   return { weight: type === "weight" ? s.weight : "", reps: type === "time" ? "" : s.reps, time: type === "time" ? s.time : "", done: s.done };
 }
 
-// Most recent logged session for an exercise
-function lastSession(name) {
-  for (const entry of state.log) {
+// Most recent logged session for an exercise, among the entries that pass `wanted`
+function lastSession(name, wanted = () => true) {
+  for (const entry of state.log.filter(wanted)) {
     const ex = entry.exercises.find(e => e.name === name && e.sets.some(hasData));
     if (ex) return { date: entry.date, sets: ex.sets.filter(hasData) };
   }
@@ -1281,9 +1281,12 @@ function setVolume(type, set) {
 // Health and damage round up the same way, so decimal weights can still match last time exactly
 function roundUp(v) { return Math.ceil(v - 1e-6) || 0; } // "|| 0": never -0
 
-// Last session's volume over the target sets; without history (or with history in another unit), the plan
+// Easy days are passed over, or each light run would be 70% of the last one; if every session was light, the latest
+const baselineSession = name => lastSession(name, e => !e.light) || lastSession(name);
+
+// That session's volume over the target sets; without history (or with history in another unit), the plan
 function monsterHealth(ex, light) {
-  const last = lastSession(ex.name);
+  const last = baselineSession(ex.name);
   let total = last ? last.sets.slice(0, ex.sets).reduce((sum, s) => sum + setVolume(ex.type, s), 0) : 0;
   if (!total) {
     const w = num(ex.weight);
