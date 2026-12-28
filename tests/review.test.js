@@ -57,3 +57,75 @@ test('a garbage session start date does not stop the app opening', async () => {
   assert.equal(got[2], null);
   await browser.close();
 });
+
+const WEEK_NOW = { clock: '2027-01-06T12:00:00.000Z', timezoneId: 'UTC' };   // a Wednesday
+const bounty = (kind, extra = {}) => ({ id: kind, kind, target: 3, progress: 0, done: false, paid: false, rerolled: false, ...extra });
+const quests = bounties => ({ weekStart: '2027-01-04', missedDungeonWeeks: 0, bounties });
+
+test('a finished bounty that is not yet paid cannot be rerolled away', async () => {
+  const { browser, page, errors } = await openApp({
+    ...WEEK_NOW, quests: true,
+    state: { plan: [bench()], gold: 500, quests: quests([bounty('dungeons'), bounty('sets', { target: 1 }), bounty('slay', { group: 'push' })]) }
+  });
+  await page.click('text=Enter dungeon');
+  await page.click(`${card('Bench Press')} .ex-title`);
+  await tick(page, 'Bench Press', 1);
+  await page.click('nav.tabs [data-tab="quests"]');
+  assert.equal(await page.locator('[data-bounty="sets"] button').count(), 0);
+  assert.equal(await page.locator('[data-bounty="slay"] button').count(), 1);
+  const got = await page.evaluate(() => { rerollBounty('sets'); return [state.gold, state.quests.bounties[1].id]; });
+  assert.deepEqual(got, [500, 'sets']);
+  assert.deepEqual(errors, []);
+  await browser.close();
+});
+
+test('cardio time does not count toward the hold bounty, nor bring it into the pool', async () => {
+  const run = { id: 'd1', name: 'Run', exercises: [{ id: 't', name: 'Treadmill' }, { id: 'p', name: 'Plank' }] };
+  const { browser, page, errors } = await openApp({ ...WEEK_NOW, quests: true, state: { plan: [run] } });
+  const got = await page.evaluate(() => {
+    const entry = name => ({ exercises: [{ name, type: 'time', sets: [{ weight: '', reps: '', time: '600' }] }] });
+    const hold = { kind: 'hold' };
+    const inPool = () => bountyPool([]).some(([kind]) => kind === 'hold');
+    const out = [bountyProgress(hold, [entry('Treadmill')]), bountyProgress(hold, [entry('Plank')]), inPool()];
+    state.plan[0].exercises = [newExercise('Treadmill')];
+    return out.concat(inPool());
+  });
+  assert.deepEqual(got, [0, 600, true, false]);
+  assert.deepEqual(errors, []);
+  await browser.close();
+});
+
+test('Abandon run goes back to the dungeon list and forgets the open run', async () => {
+  const { browser, page, errors } = await openApp({ state: { plan: [bench()] } });
+  const view = async () => [await page.isVisible('#dungeonList'), await page.isVisible('#run'),
+    await page.evaluate(() => state.settings.openRun)];
+  await page.click('text=Enter dungeon');
+  await page.click('text=Abandon run');                              // nothing ticked: nothing to confirm
+  assert.deepEqual(await view(), [true, false, null]);
+  await page.click('text=Enter dungeon');
+  await page.click(`${card('Bench Press')} .ex-title`);
+  await tick(page, 'Bench Press', 1);
+  page.once('dialog', d => d.dismiss());
+  await page.click('text=Abandon run');
+  assert.deepEqual(await view(), [false, true, 'd1']);               // cancelled: still in the run
+  accept(page);
+  await page.click('text=Abandon run');
+  assert.deepEqual(await view(), [true, false, null]);
+  assert.equal(await page.evaluate(() => state.plan[0].session), null);
+  assert.deepEqual(errors, []);
+  await browser.close();
+});
+
+test('a failed import replaces the note left by an earlier one', async () => {
+  const { browser, page, errors } = await openApp({ state: { plan: [bench()] } });
+  await page.click('nav.tabs [data-tab="chronicle"]');
+  page.on('dialog', d => d.accept());
+  const pick = body => page.setInputFiles('#importInput', { name: 'save.json', mimeType: 'application/json', buffer: Buffer.from(body) });
+  await pick(await page.evaluate(() => JSON.stringify(state)));
+  await page.waitForSelector('#settings [role="status"]:has-text("Save loaded.")');
+  await pick('not a save');
+  await page.waitForSelector('#settings [role="status"]:has-text("That file is not a workout save.")', { timeout: 3000 });
+  assert.doesNotMatch(await page.textContent('#settings'), /Save loaded/);
+  assert.deepEqual(errors, []);
+  await browser.close();
+});

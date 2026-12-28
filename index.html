@@ -1767,9 +1767,12 @@ function payBounties(now = new Date()) {
   return { messages, loot };
 }
 
+// Done but not yet paid: the reward is waiting for the dungeon to be cleared
+const bountyFinished = (b, entries) => b.paid || liveProgress(b, entries) >= b.target;
+
 function rerollBounty(id) {
   const all = state.quests.bounties, at = all.findIndex(b => b.id === id), old = all[at];
-  if (!old || old.kind === "dungeons" || old.rerolled || old.paid) return;
+  if (!old || old.kind === "dungeons" || old.rerolled || bountyFinished(old)) return;
   if (state.gold < REROLL_PRICE) { toast(`A reroll costs ${REROLL_PRICE} gold.`); return; }
   const bounty = drawBounty(all);
   if (!bounty) { toast("No other bounty fits your plan."); return; }
@@ -2165,7 +2168,7 @@ function renderBountyCard(b, entries) {
       <div class="quest-head"><span>${esc(bountyName(b))}</span><span>${bountyCount(b, n)}</span></div>
       <div class="xp" aria-hidden="true"><i style="width:${n / b.target * 100}%"></i></div>
       <p class="muted">${reward}</p>
-      ${b.kind === "dungeons" || b.rerolled || b.paid ? "" : `<button type="button" class="btn" onclick="rerollBounty(this.parentElement.dataset.bounty)">Reroll for ${REROLL_PRICE} gold</button>`}
+      ${b.kind === "dungeons" || b.rerolled || bountyFinished(b, entries) ? "" : `<button type="button" class="btn" onclick="rerollBounty(this.parentElement.dataset.bounty)">Reroll for ${REROLL_PRICE} gold</button>`}
     </div>`;
 }
 
