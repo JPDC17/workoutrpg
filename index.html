@@ -614,6 +614,13 @@ function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
 function list(v) { return Array.isArray(v) ? v : []; }
 function count(v) { const n = num(v); return Number.isFinite(n) && n > 0 ? n : 0; }
 function text(v) { return typeof v === "string" && v ? v : null; }
+// A stored date as a string every date calculation can read, or null. A number is turned into an ISO string;
+// years far from now are refused too, as week arithmetic throws at the edges of the date range.
+function dateText(v) {
+  const t = new Date(v || NaN).getTime();
+  if (!(t >= 0 && t < Date.UTC(2100, 0))) return null;
+  return typeof v === "string" ? v : new Date(t).toISOString();
+}
 
 function cleanHero(h) {
   if (!isObj(h) || !text(h.name)) return null;
@@ -669,7 +676,7 @@ function cleanPlan(data) {
     let session = null;
     if (isObj(d.session) && isObj(d.session.sets)) {
       session = {
-        started: String(d.session.started || new Date().toISOString()), omen: text(d.session.omen),
+        started: dateText(d.session.started) || new Date().toISOString(), omen: text(d.session.omen),
         swiftRests: Math.floor(count(d.session.swiftRests)), sets: {}
       };
       exercises.forEach(e => {
@@ -741,7 +748,7 @@ function cleanBody(data) {
 function cleanLog(data) {
   const seen = new Set();
   return list(data)
-    .filter(l => isObj(l) && l.date && !isNaN(new Date(l.date)))
+    .filter(l => isObj(l) && dateText(l.date))
     .map(l => {
       let id = text(l.id) || uid();
       while (seen.has(id)) id = uid();
@@ -749,7 +756,7 @@ function cleanLog(data) {
       const exercises = list(l.exercises).map(cleanLogExercise).filter(Boolean);
       return {
         id,
-        date: String(l.date),
+        date: dateText(l.date),
         day: l.day ? String(l.day) : "Workout",
         dungeon: text(l.dungeon) || "",
         light: !!l.light,
@@ -802,8 +809,8 @@ function cleanState(raw) {
     settings: {
       autoRecovery: settings.autoRecovery !== false,
       lastPreset: count(settings.lastPreset) || 90,
-      lastBackup: text(settings.lastBackup),
-      snoozeUntil: text(settings.snoozeUntil),
+      lastBackup: dateText(settings.lastBackup),
+      snoozeUntil: dateText(settings.snoozeUntil),
       importedKeys: list(settings.importedKeys).filter(k => typeof k === "string"),
       openRun: text(settings.openRun)                      // the day whose run screen is open
     }

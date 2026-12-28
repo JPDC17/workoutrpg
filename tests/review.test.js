@@ -40,3 +40,20 @@ test('Light day lasts for one run: the entry keeps it, the next run starts at fu
   assert.deepEqual(errors, []);
   await browser.close();
 });
+
+test('a garbage session start date does not stop the app opening', async () => {
+  const session = { started: 'garbage', sets: { b: [{ weight: '100', reps: '5', done: true }] } };
+  const { browser, page, errors } = await openApp({
+    quests: true,
+    state: { plan: [bench({ session })], log: [past(2, '100'), { ...past(3, '100'), date: 1700000000000 }],
+      settings: { lastBackup: 'junk' } }
+  });
+  assert.deepEqual(errors, []);
+  assert.equal(await page.locator('#days .dungeon-card').count(), 1);
+  const got = await page.evaluate(() => [state.plan[0].session.started, state.log.map(e => e.date), state.settings.lastBackup]);
+  assert.ok(!isNaN(new Date(got[0])), got[0]);
+  assert.ok(got[1].every(d => !isNaN(new Date(d))), got[1].join());   // a number for a date is kept as a date
+  assert.equal(got[1].length, 2);
+  assert.equal(got[2], null);
+  await browser.close();
+});
