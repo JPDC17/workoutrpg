@@ -65,3 +65,27 @@ Decisions made during the build and small follow-ups left for later. The spec an
 - Final: minor (deferred): Swift omen effectively pays +2 gold per set when auto-recovery is on (tell user).
 - Final: minor (deferred): Descent rank 1 opens with Acts I–III already beaten (cumulative goals) (tell user).
 - Final: minor (deferred): rest timer countdown not saved across reloads; no Unequip action.
+
+## Weekly splits (Version 1.1)
+
+### Rulings
+
+| Plan vs spec | "Next up" Reroll: spec says Reroll on the card; plan Reroll for next day only | Ruling S1 below |
+## Rulings
+- Task 1: minor (deferred): stored picks not validated against pools (Ruling S3: Task 2 validates each stored pick in ensureSplitDay against fixed/free/machine and redraws only invalid slots, keeping rerolls).
+- Ruling S4: Start / Day N on a split day with ticked sets resumes that run (opens it) instead of refusing; only Reroll is refused — refusing a resume is unhelpful mid-workout — cost if wrong: small.
+- Ruling S5: swapping (or removing) an exercise in a split dungeon updates that slot's stored pick for the week, so Start/Day N in the same week keeps the user's change; next week regenerates as usual — cost if wrong: small.
+- Ruling S6: keep the Splits card compact on phones (picks shown as one short line or behind a "Show" toggle) so the dungeon list stays near the fold — cost if wrong: layout tweak.
+- Ruling S7: a split dungeon is (re)built only when what it was filled from changes (week, rerolls, picks, removed slots) — record that fill signature on the plan day; hand-added exercises, order and per-exercise edits survive Start within the same fill — cost if wrong: one comparison.
+
+### Deferred minor issues
+
+- Task 1: minor (deferred): stored picks not validated against pools (Ruling S3: Task 2 validates each stored pick in ensureSplitDay against fixed/free/machine and redraws only invalid slots, keeping rerolls).
+- Task 1: minor (deferred): same-week redraw resets rerolls (covered by S3).
+- Task 1: minor (deferred): clock/timezone moving back a week regenerates the day.
+- Task 2: minor (deferred): applySplit "already filled" check is order-sensitive — reordering a split dungeon then Start rebuilds it and discards set/rep/weight edits.
+- Task 2: minor (deferred): adding one exercise by hand rebuilds the whole day, resetting edits on other exercises.
+- Task 2: minor (deferred): README names a "Weekly split" card title the card doesn't show.
+- Task 2: minor (deferred): card fold lists this week's picks while last week's run is still open.
+- Final: minor (deferred): tests/splits-ui.test.js:243-249 comment contradicts assertion; add an assert that removed is empty after add-back.
+- Final: minor (deferred): Reroll and a new week discard hand edits on split days (by design, S7); reroll toast shows ~1 s.
