@@ -1844,6 +1844,7 @@ function campaignState(progress) {
 // ---------- Import ----------
 // The hero, the old workout app's history and save files. The old app's keys are only ever read.
 const OLD_KEYS = { plan: "workoutPlan", log: "workoutLog", bodyweight: "workoutBodyweight" };
+const NOT_A_SAVE = "That file is not a workout save.";
 const FIRST_SYNC = "first-sync"; // kept among importedKeys once the plan and bodyweight have been copied
 
 function createHero(name, archetype) {
@@ -1970,7 +1971,7 @@ function importFile(json) {
     finishImport();
     return { added };
   }
-  toast("That file is not a workout save.");
+  toast(NOT_A_SAVE);
   return false;
 }
 
@@ -2342,7 +2343,7 @@ async function importPicked(input) {
   try { whole = isGameSave(JSON.parse(json)); } catch (e) {}
   if (whole && !confirm("Replace everything on this phone with the save in this file?")) return;
   const result = importFile(json);
-  if (result) announce(whole ? "Save loaded." : added(result.added) + ".");
+  announce(!result ? NOT_A_SAVE : whole ? "Save loaded." : added(result.added) + ".");
 }
 
 function resetAll() {
