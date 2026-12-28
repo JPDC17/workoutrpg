@@ -107,23 +107,36 @@ test('Reroll changes rotating picks, keeps the main lift, and is refused with a 
   await page.click(startBtn);
   await tickFirst(page);
   await back(page);
-  const before = await page.evaluate(() => JSON.stringify([state.plan, state.splits]));
-  for (const button of [rerollBtn, startBtn, dayBtn(1)]) {
-    await page.evaluate(() => { el('toast').textContent = ''; });
-    await page.click(button);
-    assert.equal(await page.textContent('#toast'), 'Finish or abandon Day 1 first.');
-    assert.ok(await page.isHidden('#run'));
-    assert.equal(await page.evaluate(() => JSON.stringify([state.plan, state.splits])), before);
+  const snapshot = () => page.evaluate(() => JSON.stringify([state.plan, state.splits]));
+  const before = await snapshot();
+  await page.click(rerollBtn);
+  assert.equal(await page.textContent('#toast'), 'Finish or abandon Day 1 first.');
+  assert.ok(await page.isHidden('#run'));
+  assert.equal(await snapshot(), before);
+  assert.deepEqual(errors, []);
+  await browser.close();
+});
+
+test('Start and Day N resume a run with ticked sets as it is, even in a new week', async () => {
+  const { browser, page, errors } = await open();
+  await page.click(startBtn);
+  await tickFirst(page);
+  const snapshot = () => page.evaluate(() => JSON.stringify([state.plan, state.splits]));
+  const before = await snapshot();
+  await back(page);
+  for (const week of [MONDAY, NEXT_MONDAY]) {
+    await page.clock.setSystemTime(new Date(week));
+    for (const button of [startBtn, dayBtn(1)]) {
+      await page.click(button);
+      assert.ok(await page.isVisible('#run'));
+      assert.equal(await page.locator('#run .monster').count(), 7);
+      assert.equal(await snapshot(), before);
+      await back(page);
+    }
   }
   // another day can still be started, and leaves the ticked sets alone
   await page.click(dayBtn(2));
   assert.equal(await page.evaluate(() => Object.values(state.plan[0].session.sets)[0][0].done), true);
-  // a new week doesn't wipe them either
-  await back(page);
-  await page.clock.setSystemTime(new Date(NEXT_MONDAY));
-  await page.click(startBtn);
-  assert.equal(await page.textContent('#toast'), 'Finish or abandon Day 1 first.');
-  assert.deepEqual(await exNames(page, 1), second);
   assert.deepEqual(errors, []);
   await browser.close();
 });
@@ -169,20 +182,77 @@ test('only one dungeon per split number: copies and bad values lose the mark', a
   await browser.close();
 });
 
-test('swap inside a split day works; next week regenerates it', async () => {
+const swap = async (page, k, name) => {
+  await page.evaluate(n => openLibrary('swap', 0, state.plan[0].exercises[n].id), k);
+  await page.evaluate(n => pickFromLibrary(n), name);      // the sheet opens on alternatives only
+};
+
+test('swap inside a split day is kept for the week; next week regenerates it', async () => {
   const { browser, page, errors } = await open();
   await page.click(startBtn);
   const first = await exNames(page, 1);
-  await page.evaluate(() => openLibrary('swap', 0, state.plan[0].exercises[0].id));
-  await page.click('.lib-item[data-name="Decline Bench Press"]');
-  assert.equal((await exNames(page, 1))[0], 'Decline Bench Press');
-  assert.equal(await page.locator('#run .monster').count(), 7);
+  // one name outside the slot's pools (main lift) and one in a rotating slot
+  await swap(page, 0, 'Decline Bench Press');
+  await swap(page, 3, 'Leg Press');
+  const mine = await exNames(page, 1);
+  assert.deepEqual([mine[0], mine[3], mine.length], ['Decline Bench Press', 'Leg Press', 7]);
   await back(page);
+  const ids = () => page.evaluate(() => state.plan[0].exercises.map(e => e.id));
+  const before = await ids();
+  await page.reload();
+  await page.click(startBtn);
+  assert.deepEqual(await exNames(page, 1), mine);
+  assert.deepEqual(await ids(), before);       // not rebuilt
+  assert.deepEqual(await page.evaluate(() => [state.splits.days[1].picks.main, state.splits.days[1].picks.delts]), ['Decline Bench Press', 'Leg Press']);
+  // a deleted dungeon comes back with the swaps
+  await back(page);
+  await page.evaluate(() => { state.plan = []; });
+  await page.click(dayBtn(1));
+  assert.deepEqual(await exNames(page, 1), mine);
+  await back(page);
+  // Reroll keeps the main lift as the user left it
+  await page.click(rerollBtn);
+  const rerolled = await exNames(page, 1);
+  assert.equal(rerolled[0], 'Decline Bench Press');
+  assert.notEqual(rerolled[3], 'Leg Press');
+
   await page.clock.setSystemTime(new Date(NEXT_MONDAY));
   await page.click(startBtn);
   const second = await exNames(page, 1);
   assert.equal(second[0], 'Bench Press');
+  assert.notEqual(second[3], 'Leg Press');
   assert.notDeepEqual(second, first);
+  assert.deepEqual(errors, []);
+  await browser.close();
+});
+
+test('a removed exercise stays out for the week, can be added back, and returns next week', async () => {
+  const { browser, page, errors } = await open();
+  page.on('dialog', d => d.accept());
+  await page.click(startBtn);
+  const first = await exNames(page, 1);
+  const remove = k => page.evaluate(n => deleteExercise(0, state.plan[0].exercises[n].id), k);
+  await remove(2);
+  const short = first.filter((_, k) => k !== 2);
+  await back(page);
+  await page.click(startBtn);
+  assert.deepEqual(await exNames(page, 1), short);
+  await back(page);
+  await page.reload();
+  await page.click(dayBtn(1));
+  assert.deepEqual(await exNames(page, 1), short);
+  // adding it back by hand puts it back in its slot
+  await page.evaluate(() => openLibrary('add', 0));
+  await page.click(`.lib-item[data-name="${first[2]}"]`);
+  await page.click('#libDone');
+  await back(page);
+  await page.click(startBtn);
+  assert.deepEqual(await exNames(page, 1), first);
+  await remove(2);
+  await back(page);
+  await page.clock.setSystemTime(new Date(NEXT_MONDAY));
+  await page.click(startBtn);
+  assert.equal((await exNames(page, 1)).length, 7);
   assert.deepEqual(errors, []);
   await browser.close();
 });
@@ -222,8 +292,17 @@ test('footer reads Workout RPG - Version 1.1; no sideways scroll at 320px; butto
   const boxes = await page.locator(`${card} button`).evaluateAll(bs => bs.map(b => b.getBoundingClientRect().toJSON()));
   assert.equal(boxes.length, 5);
   for (const b of boxes) assert.ok(b.width >= 44 && b.height >= 44);
+  // compact: the dungeon list starts above the fold, and the picks are folded away
+  assert.ok((await page.locator(card).boundingBox()).height <= 220);
+  assert.ok(await page.isHidden(`${card} li`));
+  const summary = await page.locator(`${card} summary`).boundingBox();
+  assert.ok(summary.width >= 44 && summary.height >= 44);
+  await page.click(`${card} summary`);
+  assert.ok(await page.isVisible(`${card} li >> nth=0`));
+  assert.ok(await fits());
   await page.click(startBtn);
   await back(page);
+  assert.ok(await page.isVisible(`${card} li >> nth=0`));   // stays open over a redraw
   assert.ok(await fits());
   assert.deepEqual(errors, []);
   await browser.close();

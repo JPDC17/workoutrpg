@@ -167,8 +167,6 @@ test('days can be renamed, copied (new exercise ids), collapsed and deleted', as
 
 test('days can be dragged into a new order and it is saved', async () => {
   const { browser, page, errors } = await openApp({ state: { plan: [{ name: 'A' }, { name: 'B' }] } });
-  // the dungeon list starts below the fold: bring it up, clear of the bottom bar
-  await page.locator(card(0)).evaluate(e => window.scrollBy(0, e.getBoundingClientRect().top - 80));
   const handle = await page.locator(`${card(0)} .handle`).boundingBox();
   const target = await page.locator(card(1)).boundingBox();
   const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2;

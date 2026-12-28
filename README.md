@@ -23,8 +23,9 @@ GitHub Pages. Data stays in your browser.
 The **Weekly split** card on **Dungeons** builds a 3-day split: Push + Core, Pull + Core and Legs + Core, each
 ending in cardio. The main lift stays the same (Bench Press, Barbell Row, Squat) and the other exercises change
 every week, free weights and bodyweight first. **Start** opens the next day, **Day 1/2/3** opens any of them, and
-**Reroll** redraws the next day's rotating exercises. Starting a day again refills its dungeon with that week's
-picks, so hand-made changes to it are replaced. A day with ticked sets is left alone until you clear or abandon it.
+**Reroll** redraws the next day's rotating exercises. Exercises you swap or remove in a split dungeon stay that way
+for the week. A day with ticked sets is never refilled: **Start** resumes it, and Reroll waits until you clear or
+abandon it.
 
 ## Tests
 
