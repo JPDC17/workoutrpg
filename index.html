@@ -1621,12 +1621,15 @@ const BOUNTY_TARGETS = { slay: 2, crit: 1, hold: 180, sets: 40 };
 const newBounty = (kind, target, group) =>
   ({ id: uid(), kind, ...(group && { group }), target, progress: 0, done: false, paid: false, rerolled: false, bonusPaid: false });
 
+// Holds are planks, hangs and the like: timed cardio would clear the bounty in one go
+const isHold = e => e.type === "time" && groupOf(e.category || categoryOf(e.name)) !== "cardio";
+
 // Bounties that fit the plan and aren't the same as one already there
 function bountyPool(taken) {
   const exercises = state.plan.flatMap(d => d.exercises);
   if (!exercises.length) return [];
   const groups = [...new Set(exercises.map(e => groupOf(e.category)))].filter(g => g !== "custom");
-  const pool = groups.flatMap(g => [["slay", g], ["crit", g]]).concat([["sets"]], exercises.some(e => e.type === "time") ? [["hold"]] : []);
+  const pool = groups.flatMap(g => [["slay", g], ["crit", g]]).concat([["sets"]], exercises.some(isHold) ? [["hold"]] : []);
   return pool.filter(([kind, group]) => !taken.some(b => b.kind === kind && b.group === group));
 }
 
@@ -1690,7 +1693,7 @@ function bountyProgress(bounty, entries) {
     const inGroup = groupOf(ex.category || categoryOf(ex.name)) === bounty.group;
     if (bounty.kind === "slay") total += inGroup && ex.slain ? 1 : 0;
     else if (bounty.kind === "crit") total += inGroup ? sets.filter(s => s.pr).length : 0;
-    else if (bounty.kind === "hold") total += ex.type === "time" ? sets.reduce((sum, s) => sum + (parseTime(s.time) || 0), 0) : 0;
+    else if (bounty.kind === "hold") total += isHold(ex) ? sets.reduce((sum, s) => sum + (parseTime(s.time) || 0), 0) : 0;
     else total += sets.length;
   }
   return total;
