@@ -111,6 +111,47 @@
   .add-day { display: flex; gap: 8px; }
   .add-day input { flex: 1; }
 
+  /* Dungeon run */
+  .run-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .run-top .btn { display: inline-flex; align-items: center; gap: 4px; }
+  .run-top svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  #lightBtn[aria-pressed="true"] { border-color: var(--gold); background: rgba(201, 160, 74, .18); color: var(--gold); }
+  .run h2 { margin: 0; overflow-wrap: anywhere; }
+  .run > .day-label { margin: 0 0 12px; overflow-wrap: anywhere; }
+  .exercise { padding: 6px 8px 8px; margin-bottom: 10px; scroll-margin: 8px 0 calc(var(--tabs-h) + 16px); }
+  .ex-head { display: flex; align-items: flex-start; gap: 2px; }
+  .ex-head .handle { flex-basis: 44px; margin-left: -8px; }
+  .ex-title { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 4px 0; }
+  .ex-name { display: flex; align-items: center; gap: 8px; }
+  .ex-name strong { min-width: 0; font-size: 17px; line-height: 1.25; }
+  .ex-name .foe-icon { flex: 0 0 34px; }
+  .ex-meta, .ex-last { color: var(--muted); font-size: 14px; }
+  .hint-tag { color: var(--gold); font-weight: 600; white-space: nowrap; }
+  .plan-toggle { flex: 0 0 auto; padding: 4px 8px; font-size: 13px; }
+  .plan-toggle[aria-expanded="true"] { border-color: var(--gold); color: var(--gold); }
+  .hint { margin: 8px 0; padding: 6px 10px; border-left: 3px solid var(--gold); background: rgba(201, 160, 74, .1); font-size: 14px; }
+  .set-row { display: flex; align-items: center; gap: 4px; margin: 8px 0; }
+  .set-n { flex: 0 0 24px; display: flex; flex-direction: column; align-items: center; line-height: 1.1; color: var(--muted); font-weight: 700; }
+  .set-row input { flex: 1 1 0; width: 0; padding: 8px 4px; text-align: center; font-size: 18px; }
+  .set-row .x { color: var(--muted); font-size: 14px; }
+  .set-row.done .set-n { color: var(--gold); }
+  .set-row.done input { background: rgba(201, 160, 74, .16); border-color: var(--gold); }
+  .tick { flex: 0 0 48px; padding: 0; display: grid; place-items: center; color: var(--muted); }
+  .tick.on { background: var(--blood); border-color: var(--gold); color: var(--text); }
+  .tick svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .remove-set { flex: 0 0 44px; padding: 0; }
+  .pr { color: var(--rare); font-size: 11px; font-weight: 700; }
+  .plan-fields { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .plan-fields label { font-size: 12px; color: var(--muted); }
+  .plan-fields .w3 { grid-column: span 3; }
+  .plan-fields .w2 { grid-column: span 2; }
+  .plan-fields .notes, .plan-fields .row-buttons { grid-column: 1 / -1; }
+  .plan-fields select, .plan-fields input { display: block; width: 100%; min-width: 0; margin-top: 2px; padding: 6px; }
+  select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; min-height: 44px; }
+  .row-buttons { display: flex; gap: 8px; }
+  .row-buttons .btn { flex: 1; }
+  .run-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+
   /* Dragging */
   body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
   body.is-dragging #days .card, body.is-dragging .exercise { transition: transform .15s; }
@@ -154,12 +195,15 @@
 
 <main>
   <section id="tab-dungeons">
-    <h2>Dungeons</h2>
-    <div id="days"></div>
-    <div class="add-day">
-      <input id="newDayName" placeholder="Name a day, e.g. Monday" aria-label="New day name" autocomplete="off">
-      <button type="button" class="btn primary" onclick="addDay()">+ Add day</button>
+    <div id="dungeonList">
+      <h2>Dungeons</h2>
+      <div id="days"></div>
+      <div class="add-day">
+        <input id="newDayName" placeholder="Name a day, e.g. Monday" aria-label="New day name" autocomplete="off">
+        <button type="button" class="btn primary" onclick="addDay()">+ Add day</button>
+      </div>
     </div>
+    <div id="run" hidden></div>
   </section>
   <section id="tab-quests" hidden>
     <h2>Quests</h2>
@@ -393,6 +437,34 @@ function cleanPlan(data) {
   });
 }
 
+function cleanLogExercise(e) {
+  if (!e || typeof e !== "object" || !e.name) return null;
+  const str = v => (v != null ? String(v) : "");
+  let sets;
+  if (Array.isArray(e.sets)) {
+    sets = e.sets.filter(isObj).map(s => ({ weight: str(s.weight), reps: str(s.reps), time: str(s.time), pr: !!s.pr }));
+  } else {
+    // Old-app logs from before 1.7 stored "3 sets of 10 at 135": turn that into 3 set entries
+    const n = Math.max(0, Math.min(20, Math.round(num(e.sets) ?? 0)));
+    sets = Array.from({ length: n }, () => ({ weight: str(e.weight), reps: str(e.reps), time: "", pr: false }));
+  }
+  const type = TRACK_TYPES[e.type] ? e.type
+    : sets.some(s => parseTime(s.time)) ? "time" : sets.some(s => num(s.weight) > 0) ? "weight" : "reps";
+  return { name: String(e.name), type, sets, notes: e.notes ? String(e.notes) : "" };
+}
+
+// Finished workouts, newest first
+function cleanLog(data) {
+  return list(data)
+    .filter(l => isObj(l) && l.date && !isNaN(new Date(l.date)))
+    .map(l => ({
+      date: String(l.date),
+      day: l.day ? String(l.day) : "Workout",
+      exercises: list(l.exercises).map(cleanLogExercise).filter(Boolean)
+    }))
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+}
+
 function cleanState(raw) {
   const s = isObj(raw) ? raw : {};
   const equipped = isObj(s.equipped) ? s.equipped : {};
@@ -402,7 +474,7 @@ function cleanState(raw) {
     version: APP_VERSION,
     hero: cleanHero(s.hero),
     plan: cleanPlan(s.plan),
-    log: list(s.log),
+    log: cleanLog(s.log),
     bodyweight: list(s.bodyweight),
     gold: count(s.gold),
     bonusXp: count(s.bonusXp),
@@ -440,6 +512,102 @@ function save() {
 }
 
 // ---------- Workout core ----------
+// History, PRs and hints
+function e1rm(weight, reps) { return weight * (1 + reps / 30); } // estimated one-rep max (Epley)
+
+// A set counts if it has reps or a time
+function hasData(s) { return num(s.reps) > 0 || parseTime(s.time) > 0; }
+
+// Only the parts of a set that matter for this kind of exercise
+function forType(type, s) {
+  return { weight: type === "weight" ? s.weight : "", reps: type === "time" ? "" : s.reps, time: type === "time" ? s.time : "", done: s.done };
+}
+
+// Most recent logged session for an exercise
+function lastSession(name) {
+  for (const entry of state.log) {
+    const ex = entry.exercises.find(e => e.name === name && e.sets.some(hasData));
+    if (ex) return { date: entry.date, sets: ex.sets.filter(hasData) };
+  }
+  return null;
+}
+
+// Best set ever logged for an exercise
+function bestSoFar(name) {
+  const best = { e1rm: 0, reps: 0, time: 0, any: false };
+  for (const entry of state.log) for (const ex of entry.exercises) {
+    if (ex.name !== name) continue;
+    for (const s of ex.sets) addToBest(best, s);
+  }
+  return best;
+}
+function addToBest(best, s) {
+  const t = parseTime(s.time), w = num(s.weight), r = num(s.reps);
+  if (t) { best.any = true; best.time = Math.max(best.time, t); return; }
+  if (!r) return;
+  best.any = true;
+  if (w > 0) best.e1rm = Math.max(best.e1rm, e1rm(w, r));
+  else best.reps = Math.max(best.reps, r);
+}
+
+// Which of today's ticked sets beat everything before them (needs some history to compare with)
+function sessionPRs(name, sets) {
+  const best = bestSoFar(name);
+  if (!best.any) return sets.map(() => false);
+  return sets.map(s => {
+    if (!s.done || !hasData(s)) return false;
+    const t = parseTime(s.time), w = num(s.weight), r = num(s.reps);
+    // Longest time, best estimated 1RM, or most reps without weight
+    const pr = t ? t > best.time : w > 0 ? e1rm(w, r) > best.e1rm + 1e-9 : r > best.reps;
+    addToBest(best, s);
+    return pr;
+  });
+}
+
+// "185 \u00d7 8, 8, 7" when the weight is the same, otherwise "185\u00d78, 175\u00d78"
+function formatSets(sets) {
+  const done = sets.filter(hasData);
+  if (!done.length) return "";
+  if (done.some(s => parseTime(s.time))) {
+    return done.map(s => parseTime(s.time) ? fmtDur(parseTime(s.time)) : s.reps + " reps").join(", ");
+  }
+  const weights = done.map(s => String(s.weight || "").trim());
+  if (weights.every(w => w === weights[0])) {
+    return weights[0] ? weights[0] + " \u00d7 " + done.map(s => s.reps).join(", ") : done.map(s => s.reps).join(", ") + " reps";
+  }
+  return done.map(s => (s.weight ? s.weight + "\u00d7" : "") + s.reps).join(", ");
+}
+
+// Progressive overload: hit the top of the rep range on every target set last time? Add weight.
+function overloadHint(ex, last) {
+  if (!last) return "";
+  if (ex.type === "time") {
+    const times = last.sets.map(s => parseTime(s.time)).filter(Boolean);
+    if (times.length < ex.sets || !times.slice(0, ex.sets).every(t => t >= ex.timeMax)) return "";
+    return `You hit ${fmtDur(ex.timeMax)}+ on every set last time. Go a little longer or try a harder variation.`;
+  }
+  const sets = last.sets.filter(s => num(s.reps));
+  if (sets.length < ex.sets || !sets.slice(0, ex.sets).every(s => num(s.reps) >= ex.repMax)) return "";
+  return ex.type === "weight" && num(sets[0].weight) > 0
+    ? `You hit ${ex.repMax}+ reps on every set last time. Add weight today (about +5 lbs).`
+    : `You hit ${ex.repMax}+ reps on every set last time. Try a harder variation, or switch Tracks to "Weight \u00d7 reps" and add weight.`;
+}
+
+// What to pre-fill for a set: last session's numbers, or the plan
+function suggestion(ex, n, last) {
+  const s = last && (last.sets[n] || last.sets[last.sets.length - 1]);
+  return {
+    weight: s ? String(s.weight || "") : ex.weight,
+    reps: s && num(s.reps) ? String(s.reps) : String(ex.repMax),
+    time: String((s && parseTime(s.time)) || ex.timeMin)
+  };
+}
+
+function targetText(ex) {
+  const [a, b, f] = ex.type === "time" ? [ex.timeMin, ex.timeMax, fmtDur] : [ex.repMin, ex.repMax, String];
+  return a === b ? f(a) : f(a) + "\u2013" + f(b);
+}
+
 // Days
 function addDay() {
   const input = el("newDayName");
@@ -476,11 +644,150 @@ function toggleDay(i) {
   save(); renderDungeons();
 }
 
-function openRun(dayIndex) {} // the run screen is not built yet
+// Dungeon run (which day is open, and which cards are unfolded, are not saved)
+let runDayId = null;
+const openCards = new Set(), openPlans = new Set();
+
+function openRun(dayIndex) {
+  runDayId = state.plan[dayIndex].id;
+  openCards.clear();
+  openPlans.clear();
+  renderDungeons();
+  window.scrollTo(0, 0);
+}
+
+function closeRun() {
+  runDayId = null;
+  renderDungeons();
+  window.scrollTo(0, 0);
+}
+
+function toggleLight(dayIndex) {
+  const day = state.plan[dayIndex];
+  day.light = !day.light;
+  save(); renderDungeons();
+}
+
+function abandonRun(dayIndex) {
+  const day = state.plan[dayIndex];
+  if (!day.session) { toast("No sets to clear yet."); return; }
+  if (!confirm("Clear the sets you've entered for " + day.name + "? Nothing will be saved to the Chronicle.")) return;
+  day.session = null;
+  save(); renderDungeons();
+}
 
 // Exercises
 function findEx(i, id) { return state.plan[i].exercises.find(e => e.id === id); }
 function newExercise(name) { return cleanPlanExercise({ name }); }
+
+function toggleCard(id) {
+  openCards.has(id) ? openCards.delete(id) : openCards.add(id);
+  renderDungeons();
+}
+
+function togglePlan(id) {
+  openPlans.has(id) ? openPlans.delete(id) : openPlans.add(id);
+  renderDungeons();
+}
+
+function deleteExercise(i, id) {
+  const day = state.plan[i], ex = findEx(i, id);
+  if (!confirm("Remove " + ex.name + " from " + day.name + "?")) return;
+  day.exercises = day.exercises.filter(e => e.id !== id);
+  if (day.session) delete day.session.sets[id];
+  save(); renderDungeons();
+}
+
+function updatePlan(i, id, field, value) {
+  const ex = findEx(i, id);
+  if (field === "rir" || field === "type") ex[field] = value;
+  else ex[field] = Number(value);
+  if (field === "repMin" && ex.repMin > ex.repMax) ex.repMax = ex.repMin;
+  if (field === "repMax" && ex.repMax < ex.repMin) ex.repMin = ex.repMax;
+  if (field === "timeMin" && ex.timeMin > ex.timeMax) ex.timeMax = ex.timeMin;
+  if (field === "timeMax" && ex.timeMax < ex.timeMin) ex.timeMin = ex.timeMax;
+  // Fewer target sets: drop the empty rows at the end of today's sets (sets with data are kept)
+  const session = state.plan[i].session;
+  const rows = field === "sets" && session && session.sets[id];
+  if (rows) {
+    while (rows.length > ex.sets) {
+      const s = rows[rows.length - 1];
+      if (s.done || String(s.weight).trim() || String(s.reps).trim() || String(s.time).trim()) break;
+      rows.pop();
+    }
+  }
+  save(); renderDungeons();
+}
+
+function updateNotes(i, id, value) {
+  findEx(i, id).notes = value;
+  save(); // no re-render so typing isn't interrupted
+}
+
+// Logging sets
+const emptySet = () => ({ weight: "", reps: "", time: "", done: false });
+
+function rowsFor(day, ex) {
+  const saved = (day.session && day.session.sets[ex.id]) || [];
+  return Array.from({ length: Math.max(ex.sets, saved.length) }, (_, n) => saved[n] || emptySet());
+}
+
+function editableSets(dayIndex, exId) {
+  const day = state.plan[dayIndex], ex = findEx(dayIndex, exId);
+  if (!day.session) day.session = { started: new Date().toISOString(), omen: null, sets: {} };
+  const rows = day.session.sets[exId] || (day.session.sets[exId] = []);
+  while (rows.length < ex.sets) rows.push(emptySet());
+  return rows;
+}
+
+// Time sets have a minutes box and a seconds box; store the total in seconds
+function updateTime(i, id, n, row) {
+  const [m, sec] = row.querySelectorAll("input");
+  const total = Math.round((num(m.value) || 0) * 60 + (num(sec.value) || 0));
+  editableSets(i, id)[n].time = total > 0 ? String(total) : "";
+  save(); // no re-render so typing isn't interrupted
+}
+
+function updateSet(i, id, n, field, value) {
+  editableSets(i, id)[n][field] = value;
+  save(); // no re-render so typing isn't interrupted
+}
+
+function toggleDone(dayIndex, exId, n) {
+  const ex = findEx(dayIndex, exId);
+  const set = editableSets(dayIndex, exId)[n];
+  if (set.done) {
+    set.done = false;
+  } else {
+    // Ticking an empty set fills in last time's numbers
+    const sug = suggestion(ex, n, lastSession(ex.name));
+    if (ex.type === "time") {
+      if (!parseTime(set.time)) set.time = sug.time;
+    } else {
+      if (ex.type === "weight" && !String(set.weight).trim() && sug.weight) set.weight = sug.weight;
+      if (!String(set.reps).trim()) set.reps = sug.reps;
+      if (!num(set.reps)) { toast("Enter the reps for this set first."); return; }
+    }
+    set.done = true;
+  }
+  save(); renderDungeons(); keepInView(exId);
+  if (set.done) {
+    const prs = sessionPRs(ex.name, editableSets(dayIndex, exId).map(s => forType(ex.type, s)));
+    toast(prs[n] ? "New PR on " + ex.name + "!" : "Set " + (n + 1) + " done.");
+  }
+}
+
+function addSetRow(i, id) {
+  const rows = editableSets(i, id);
+  const prev = rows[rows.length - 1];
+  rows.push({ ...emptySet(), weight: prev ? prev.weight : "" });
+  save(); renderDungeons(); keepInView(id);
+}
+
+function removeSetRow(i, id, n) {
+  editableSets(i, id).splice(n, 1);
+  save(); renderDungeons(); keepInView(id);
+}
 
 // Exercise picker (add or swap)
 let lib = { mode: "add", day: 0, exId: null, group: "All", query: "", added: {} };
@@ -656,11 +963,138 @@ function dungeonName(day) {
 const GRIP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
 const PLUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 const CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
+const BACK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 
+// Redraws the Dungeons tab: the list, or the run that is open over it
 function renderDungeons() {
   el("days").innerHTML = state.plan.length
     ? state.plan.map(renderDungeonCard).join("")
     : '<div class="card"><p class="muted">No dungeons yet. Add a day below.</p></div>';
+  renderRun();
+}
+
+function renderRun() {
+  const i = state.plan.findIndex(d => d.id === runDayId);
+  el("dungeonList").hidden = i >= 0;
+  el("run").hidden = i < 0;
+  if (i < 0) { el("run").innerHTML = ""; return; }
+  const day = state.plan[i];
+  el("run").innerHTML = `
+    <div class="run day" data-day="${i}">
+      <div class="run-top">
+        <button type="button" class="btn" onclick="closeRun()">${BACK_SVG}Back</button>
+        <button type="button" class="btn" id="lightBtn" onclick="toggleLight(${i})" aria-pressed="${day.light}">Light day: ${day.light ? "on" : "off"}</button>
+      </div>
+      <h2>${esc(dungeonName(day))}</h2>
+      <p class="day-label">${esc(day.name)}</p>
+      <div class="ex-list">${day.exercises.map((ex, k) => renderMonster(day, i, ex, k)).join("")}</div>
+      ${day.exercises.length ? "" : '<div class="card"><p class="muted">No monsters here yet. Add one below.</p></div>'}
+      <div class="run-actions">
+        <button type="button" class="btn" onclick="openLibrary('add', ${i})">+ Add monster</button>
+        <button type="button" class="btn danger" onclick="abandonRun(${i})">Abandon run</button>
+      </div>
+    </div>`;
+}
+
+// Handlers read the exercise id from the card, so an id never ends up inside a script string
+function exIdOf(node) { return node.closest(".exercise").dataset.ex; }
+
+// Only scrolls if the card of the set you just logged has ended up off screen
+function keepInView(exId) {
+  const card = [...document.querySelectorAll("#run .exercise")].find(c => c.dataset.ex === exId);
+  if (!card || el("run").offsetParent === null) return;
+  const r = card.getBoundingClientRect();
+  if (r.bottom <= 0 || r.top >= document.querySelector(".bottom").getBoundingClientRect().top) card.scrollIntoView({ block: "nearest" });
+}
+
+function renderMonster(day, i, ex, k) {
+  const rows = rowsFor(day, ex);
+  const prs = sessionPRs(ex.name, rows.map(s => forType(ex.type, s)));
+  const done = rows.filter(s => s.done).length;
+  const last = lastSession(ex.name);
+  const hint = overloadHint(ex, last);
+  const isOpen = openCards.has(ex.id), planOpen = openPlans.has(ex.id);
+  const g = groupOf(ex.category);
+  const target = `${ex.sets} \u00d7 ${targetText(ex)}${ex.rir ? " \u00b7 " + esc(ex.rir) : ""}`;
+  const hintTag = { weight: "add weight", reps: "make it harder", time: "go longer" }[ex.type];
+
+  return `
+    <div class="card exercise" data-ex="${esc(ex.id)}" data-name="${esc(ex.name)}">
+      <div class="ex-head">
+        <button type="button" class="handle" onpointerdown="dragStart(event,'ex',${i},${k})" aria-label="Drag to reorder ${esc(ex.name)}">${GRIP_SVG}</button>
+        <button type="button" class="ex-title" onclick="toggleCard(exIdOf(this))" aria-expanded="${isOpen}">
+          <span class="ex-name"><span class="foe-icon g-${g}">${GROUP_ICON[g]}</span><strong>${esc(ex.name)}</strong></span>
+          <span class="ex-meta">${esc(ex.category)} &middot; ${target}${done ? ` &middot; ${done}/${rows.length} sets` : ""}${prs.some(Boolean) ? ' <span class="pr">PR</span>' : ""}</span>
+          <span class="ex-last">${last ? "Last: " + esc(formatSets(last.sets)) : "No history yet"}${hint ? ` <span class="hint-tag">&middot;&nbsp;${hintTag}</span>` : ""}</span>
+        </button>
+        <button type="button" class="btn plan-toggle" onclick="togglePlan(exIdOf(this))" aria-expanded="${planOpen}">Plan</button>
+      </div>
+      ${isOpen ? renderSets(i, ex, rows, prs, last, hint) : ""}
+      ${planOpen ? renderPlanFields(i, ex) : ""}
+    </div>`;
+}
+
+function renderSets(i, ex, rows, prs, last, hint) {
+  const setRows = rows.map((s, n) => {
+    const sug = suggestion(ex, n, last);
+    const box = (field, label, mode, placeholder, value) =>
+      `<input inputmode="${mode}" aria-label="Set ${n + 1} ${label}" placeholder="${esc(placeholder)}" value="${esc(value)}" oninput="${
+        field === "time" ? `updateTime(${i},exIdOf(this),${n},this.parentElement)` : `updateSet(${i},exIdOf(this),${n},'${field}',this.value)`}">`;
+    let inputs;
+    if (ex.type === "time") {
+      const t = parseTime(s.time), st = parseTime(sug.time);
+      inputs = box("time", "minutes", "numeric", st ? Math.floor(st / 60) : 0, t ? (Math.floor(t / 60) || "") : "") +
+        '<span class="x">m</span>' +
+        box("time", "seconds", "numeric", st ? String(st % 60).padStart(2, "0") : "sec", t ? String(t % 60).padStart(2, "0") : "") +
+        '<span class="x">s</span>';
+    } else if (ex.type === "reps") {
+      inputs = box("reps", "reps", "numeric", sug.reps || "reps", s.reps) + '<span class="x">reps</span>';
+    } else {
+      inputs = box("weight", "weight", "decimal", sug.weight || "lbs", s.weight) + '<span class="x">&times;</span>' +
+        box("reps", "reps", "numeric", sug.reps || "reps", s.reps);
+    }
+    return `
+      <div class="set-row${s.done ? " done" : ""}">
+        <span class="set-n">${n + 1}${prs[n] ? '<span class="pr">PR</span>' : ""}</span>${inputs}
+        <button type="button" class="btn tick${s.done ? " on" : ""}" onclick="toggleDone(${i},exIdOf(this),${n})" aria-pressed="${s.done}" aria-label="Set ${n + 1} done">${CHECK_SVG}</button>
+        ${n >= ex.sets ? `<button type="button" class="btn danger remove-set" onclick="removeSetRow(${i},exIdOf(this),${n})" aria-label="Remove set ${n + 1}">&times;</button>` : ""}
+      </div>`;
+  }).join("");
+  return `
+      ${hint ? `<p class="hint">${esc(hint)}</p>` : ""}
+      ${setRows}
+      <button type="button" class="btn" onclick="addSetRow(${i},exIdOf(this))">+ Set</button>`;
+}
+
+function renderPlanFields(i, ex) {
+  const select = (cls, label, field, opts) =>
+    `<label class="${cls}">${label}<select data-field="${field}" onchange="updatePlan(${i},exIdOf(this),'${field}',this.value)">${opts}</select></label>`;
+  const types = Object.entries(TRACK_TYPES).map(([v, l]) => `<option value="${v}"${v === ex.type ? " selected" : ""}>${esc(l)}</option>`).join("");
+  const range = ex.type === "time"
+    ? select("w2", "Time from", "timeMin", timeOptions(ex.timeMin)) + select("w2", "Time to", "timeMax", timeOptions(ex.timeMax))
+    : select("w2", "Reps from", "repMin", options(range1to(50), ex.repMin)) + select("w2", "Reps to", "repMax", options(range1to(50), ex.repMax));
+  return `
+      <div class="plan-fields">
+        ${select("w3", "Tracks", "type", types)}
+        ${select("w3", "Effort", "rir", '<option value="">&mdash;</option>' + options(EFFORT_OPTIONS, ex.rir))}
+        ${select("w2", "Target sets", "sets", options(range1to(10), ex.sets))}${range}
+        <label class="notes">Notes<input data-field="notes" value="${esc(ex.notes)}" oninput="updateNotes(${i},exIdOf(this),this.value)"></label>
+        <div class="row-buttons">
+          <button type="button" class="btn" onclick="openLibrary('swap', ${i}, exIdOf(this))">Swap</button>
+          <button type="button" class="btn danger" onclick="deleteExercise(${i},exIdOf(this))">Remove</button>
+        </div>
+      </div>`;
+}
+
+function options(values, current) {
+  const all = values.map(String);
+  if (current !== "" && current != null && !all.includes(String(current))) all.push(String(current));
+  return all.map(v => `<option${v === String(current) ? " selected" : ""}>${esc(v)}</option>`).join("");
+}
+function range1to(b) { const out = []; for (let n = 1; n <= b; n++) out.push(n); return out; }
+function timeOptions(current) {
+  const all = TIME_OPTIONS.includes(current) ? TIME_OPTIONS : TIME_OPTIONS.concat(current).sort((a, b) => a - b);
+  return all.map(v => `<option value="${v}"${v === current ? " selected" : ""}>${fmtDur(v)}</option>`).join("");
 }
 
 function renderDungeonCard(day, i) {

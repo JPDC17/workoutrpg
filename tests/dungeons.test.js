@@ -89,7 +89,7 @@ test('picker adds by tapping, undo, no duplicate, closes on Done, Escape and bac
 });
 
 test('picker opens on Recent when there is history', async () => {
-  const log = [null, { exercises: [{ name: 'Squat' }, { name: 'My Lift' }] }, { exercises: [{ name: 'Bench Press' }, { name: 'Squat' }] }];
+  const log = [null, { date: '2026-12-21', exercises: [{ name: 'Squat' }, { name: 'My Lift' }] }, { date: '2026-12-14', exercises: [{ name: 'Bench Press' }, { name: 'Squat' }] }];
   const { browser, page, errors } = await openApp({ state: { plan: [{ name: 'Legs' }], log } });
   await page.click('text=+ Add monster');
   assert.equal(await page.locator('#libChips button.on').textContent(), 'Recent');
