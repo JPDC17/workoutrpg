@@ -99,6 +99,9 @@
     border: 1px solid var(--g); background: rgba(232, 220, 192, .1); color: var(--g);
   }
   .foe-icon svg { width: 24px; height: 24px; fill: currentColor; }
+  /* Blood red is faint on the cards, so Core art gets a parchment outline */
+  .foe-icon.g-core { border-color: var(--ember); }
+  .foe-icon.g-core svg { stroke: var(--text); stroke-width: .9; stroke-linejoin: round; }
   .g-push { --g: var(--push); }
   .g-pull { --g: var(--pull); }
   .g-legs { --g: var(--legs); }
@@ -124,7 +127,10 @@
   .ex-title { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 4px 0; }
   .ex-name { display: flex; align-items: center; gap: 8px; }
   .ex-name strong { min-width: 0; font-size: 17px; line-height: 1.25; }
-  .ex-name .foe-icon { flex: 0 0 34px; }
+  .ex-name .foe-icon { flex: 0 0 48px; height: 48px; }
+  .ex-name .foe-icon svg { width: 38px; height: 38px; }
+  .foe-names { min-width: 0; display: flex; flex-direction: column; }
+  .monster-name { font: 700 16px/1.2 var(--head); color: var(--gold); letter-spacing: .03em; }
   .ex-meta, .ex-last { color: var(--muted); font-size: 14px; }
   .hint-tag { color: var(--gold); font-weight: 600; white-space: nowrap; }
   .plan-toggle { flex: 0 0 auto; padding: 4px 8px; font-size: 13px; }
@@ -150,6 +156,33 @@
   select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; min-height: 44px; }
   .row-buttons { display: flex; gap: 8px; }
   .row-buttons .btn { flex: 1; }
+  /* Combat */
+  .monster.boss { border: 2px solid var(--gold); box-shadow: inset 0 0 0 3px var(--card), inset 0 0 0 4px var(--line); padding: 12px 10px; }
+  .boss .ex-name .foe-icon { flex-basis: 64px; height: 64px; }
+  .boss .ex-name .foe-icon svg { width: 52px; height: 52px; }
+  .boss .monster-name { font-size: 19px; }
+  .monster.slain .foe-icon { opacity: .45; }
+  .hp-row { position: relative; display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; }
+  .hp { flex: 1; min-width: 0; height: 12px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; }
+  .boss .hp { height: 16px; }
+  .hp > i { display: block; height: 100%; background: linear-gradient(90deg, var(--blood), var(--ember)); transition: width .25s ease-out; }
+  .hp-text { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stamp {
+    font: 700 16px/1.2 var(--head); letter-spacing: .1em; color: var(--text); background: var(--blood);
+    border: 2px solid var(--gold); border-radius: 4px; padding: 0 6px; transform: rotate(-8deg);
+  }
+  .stamp:empty { display: none; }
+  .fx-slay .stamp { animation: stamp .3s ease-out; }
+  @keyframes stamp { from { transform: scale(2.4) rotate(-8deg); opacity: 0; } }
+  .dmg-float {
+    position: absolute; right: 25%; bottom: 0; pointer-events: none; white-space: nowrap;
+    font: 700 24px/1 var(--body); color: var(--text); text-shadow: 0 1px 3px #000, 0 0 8px #000;
+    animation: dmgFloat .35s ease-out forwards;
+  }
+  .dmg-float.crit { color: var(--rare); font-size: 28px; }
+  @keyframes dmgFloat { from { transform: translateY(8px); } to { transform: translateY(-28px); opacity: 0; } }
+  .shake { animation: shake .3s linear; }
+  @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
   .run-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 
   /* Dragging */
@@ -309,6 +342,12 @@ function fmtDur(sec) {
   if (sec < 60) return sec + "s";
   if (sec >= 600 && sec % 60 === 0) return sec / 60 + " min";
   return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+}
+
+function fnv1a(s) {
+  let h = 0x811c9dc5;
+  for (let n = 0; n < s.length; n++) h = Math.imul(h ^ s.charCodeAt(n), 0x01000193) >>> 0;
+  return h;
 }
 
 let toastTimer = null;
@@ -744,18 +783,23 @@ function editableSets(dayIndex, exId) {
 function updateTime(i, id, n, row) {
   const [m, sec] = row.querySelectorAll("input");
   const total = Math.round((num(m.value) || 0) * 60 + (num(sec.value) || 0));
-  editableSets(i, id)[n].time = total > 0 ? String(total) : "";
+  const set = editableSets(i, id)[n];
+  set.time = total > 0 ? String(total) : "";
   save(); // no re-render so typing isn't interrupted
+  if (set.done) refreshCombat(i, id);
 }
 
 function updateSet(i, id, n, field, value) {
-  editableSets(i, id)[n][field] = value;
+  const set = editableSets(i, id)[n];
+  set[field] = value;
   save(); // no re-render so typing isn't interrupted
+  if (set.done) refreshCombat(i, id); // only ticked sets deal damage
 }
 
 function toggleDone(dayIndex, exId, n) {
-  const ex = findEx(dayIndex, exId);
+  const day = state.plan[dayIndex], ex = findEx(dayIndex, exId);
   const set = editableSets(dayIndex, exId)[n];
+  const before = monsterState(day, ex);
   if (set.done) {
     set.done = false;
   } else {
@@ -772,8 +816,9 @@ function toggleDone(dayIndex, exId, n) {
   }
   save(); renderDungeons(); keepInView(exId);
   if (set.done) {
-    const prs = sessionPRs(ex.name, editableSets(dayIndex, exId).map(s => forType(ex.type, s)));
-    toast(prs[n] ? "New PR on " + ex.name + "!" : "Set " + (n + 1) + " done.");
+    const after = monsterState(day, ex), crit = after.crits[n];
+    hitEffects(exId, before, after, setVolume(ex.type, set), crit);
+    toast(crit ? "New PR on " + ex.name + "!" : "Set " + (n + 1) + " done.");
   }
 }
 
@@ -929,17 +974,77 @@ function dragEnd() {
   renderDungeons();
 }
 
-// ---------- Rendering ----------
-// Placeholder family icons, one per muscle group
-function groupSvg(path) { return `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`; }
-const GROUP_ICON = {
-  push: groupSvg("M3 4l5 4h8l5-4-2 9-3 7H8l-3-7zM8 11l1 3 2-1zM16 11l-3 2 2 1z"),          // horned brute
-  pull: groupSvg("M12 2c5 0 7 4 7 9v11l-3-3-2 3-2-3-2 3-2-3-3 3V11c0-5 2-9 7-9zM8 10h3v3H8zM13 10h3v3h-3z"), // wraith
-  legs: groupSvg("M8 2h8v5h4l2 8h-4v7h-5v-6h-2v6H6v-7H2l2-8h4zM10 4v2h4V4z"),               // golem
-  core: groupSvg("M14 2l7 3-4 2v2c0 4-8 3-8 6 0 2 7 1 9 3 3 3-2 5-7 5-6 0-9-2-9-4 3 1 8 2 10 0-1-2-8-1-8-6 0-4 6-4 6-7z"), // serpent
-  cardio: groupSvg("M2 9l5-1 2-5 2 5h6l4-4 1 5-3 3-1 9h-3l-1-6h-4l-3 6H3l3-8z"),           // hound
-  custom: groupSvg("M12 2l10 10-10 10L2 12zM12 8l-4 4 4 4 4-4z")                            // unknown
+// ---------- Combat ----------
+// Pure rules over the state: what a set is worth, how tough a monster is, and whether it is slain.
+// Volume is in the exercise's own unit: weight x reps if weight > 0, else reps, else seconds.
+function setVolume(type, set) {
+  const s = forType(type, set);
+  const w = num(s.weight), r = num(s.reps);
+  if (r > 0) return w > 0 ? w * r : r;
+  return parseTime(s.time) || 0;
+}
+
+// Health and damage round up the same way, so decimal weights can still match last time exactly
+function roundUp(v) { return Math.ceil(v - 1e-6) || 0; } // "|| 0": never -0
+
+// Last session's volume over the target sets; without history (or with history in another unit), the plan
+function monsterHealth(ex, light) {
+  const last = lastSession(ex.name);
+  let total = last ? last.sets.slice(0, ex.sets).reduce((sum, s) => sum + setVolume(ex.type, s), 0) : 0;
+  if (!total) {
+    const w = num(ex.weight);
+    total = ex.sets * (ex.type === "time" ? ex.timeMin : ex.type === "weight" && w > 0 ? ex.repMax * w : ex.repMax);
+  }
+  return Math.max(1, roundUp(light ? total * 7 / 10 : total));
+}
+
+// Only ticked rows among the target sets deal damage, so adding sets can't buy a slay
+function monsterState(day, ex) {
+  const rows = rowsFor(day, ex);
+  const health = monsterHealth(ex, day.light);
+  const damage = roundUp(rows.slice(0, ex.sets).reduce((sum, s) => sum + (s.done ? setVolume(ex.type, s) : 0), 0));
+  return {
+    health, damage,
+    slain: damage >= health,
+    crits: sessionPRs(ex.name, rows.map(s => forType(ex.type, s))),
+    boss: day.exercises.length > 0 && day.exercises[day.exercises.length - 1].id === ex.id
+  };
+}
+
+// Each muscle group is a monster family; the adjective comes from the exercise name, so it never changes
+const MONSTER_FAMILIES = { push: "Brute", pull: "Wraith", legs: "Golem", core: "Serpent", cardio: "Hound", custom: "Shade" };
+const MONSTER_ADJECTIVES = {
+  Brute: ["Ashen", "Scarred", "Iron-Jawed", "Raging", "Hulking", "Blood-Horned", "Grim", "Cinder", "Savage", "Brazen", "Thick-Hided", "Ruinous", "Snarling", "Warborn"],
+  Wraith: ["Pale", "Hollow", "Whispering", "Mournful", "Drifting", "Frostbound", "Veiled", "Wailing", "Sorrowful", "Moonless", "Tattered", "Grave-Cold", "Restless", "Dim"],
+  Golem: ["Granite", "Mossbound", "Cracked", "Basalt", "Ancient", "Lumbering", "Rune-Carved", "Weathered", "Obsidian", "Quarried", "Immovable", "Slate", "Root-Bound", "Deep-Set"],
+  Serpent: ["Coiled", "Venomous", "Crimson", "Twisting", "Marsh", "Ember-Eyed", "Hissing", "Barbed", "Sunless", "Writhing", "Thorn-Scaled", "Lurking", "Black-Fanged", "Gorged"],
+  Hound: ["Swift", "Howling", "Tireless", "Ember-Pawed", "Feral", "Gaunt", "Bounding", "Ravenous", "Dusk", "Wild-Eyed", "Panting", "Relentless", "Cinder-Maned", "Prowling"],
+  Shade: ["Nameless", "Shifting", "Strange", "Murky", "Unbound", "Faceless", "Flickering", "Forgotten", "Silent", "Crooked", "Wandering", "Smoke-Wreathed", "Uncanny", "Starless"]
 };
+function monsterIdentity(ex) {
+  const family = MONSTER_FAMILIES[groupOf(ex.category)];
+  const adjectives = MONSTER_ADJECTIVES[family];
+  return { family, name: adjectives[fnv1a(ex.name) % adjectives.length] + " " + family };
+}
+
+// ---------- Rendering ----------
+// Monster family art, drawn by hand on a 24 x 24 grid
+function monsterSvg(path) { return `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`; }
+const MONSTER_SVG = {
+  // Horned head sunk between heavy shoulders
+  Brute: monsterSvg("M2 2c0 4 2 6 6 6l2-2h4l2 2c4 0 6-2 6-6 2 4 1 8-3 9l4 4-2 7h-4l-1-4-2 3h-4l-2-3-1 4H3l-2-7 4-4C1 10 0 6 2 2zM8.5 10.5l1 2.5 2-.5zM15.5 10.5l-3 2 2 .5zM10 15.5h4l-1 1.5h-2z"),
+  // Hooded spirit with a tattered hem
+  Wraith: monsterSvg("M12 1c5 0 7 4 7 9l3 6-3-1v8l-3-3-2 3-2-3-2 3-2-3-3 3v-8l-3 1 3-6c0-5 2-9 7-9zM12 5c-3 0-4 2.5-4 5s2 4 4 4 4-1.5 4-4-1-5-4-5zM9.5 9l2 1.5-2 .5zM14.5 9l-2 1.5 2 .5z"),
+  // Stacked blocks of stone
+  Golem: monsterSvg("M8 1h8l1 5h5l1 9-4 1-1-5h-1v5l2 7h-6l-1-5-1 5H5l2-7v-5H6l-1 5-4-1 1-9h5zM9.5 3.5v2h2v-2zM12.5 3.5v2h2v-2zM12 8l-2 3 2 1-1 3 4-4-2-1 1-2z"),
+  // Raised head over coiled body
+  Serpent: monsterSvg("M13 1c4 0 7 2 7 5l3 1-3 1c-1 2-3 2-5 2-2 0-3 1-3 2s2 1 4 1c4 0 6 2 6 5s-4 5-10 5c-5 0-10-1-11-4 4 1 7 1 11 1 3 0 5-1 5-2s-2-1-4-1c-4 0-7-1-7-5 0-3 2-5 5-6-1-3 0-5 2-5zM15 4v2h2V4z"),
+  // Lean beast mid-run
+  Hound: monsterSvg("M1 6l5 1 1-5 3 5 3 2h5c2 0 3-2 4-5 2 3 1 7-1 8l1 5-3 6h-3l2-6-2-2-5 1-2 3 2 4H8l-4-5 3-4-3-1zM6 9.5v1.5h2z"),
+  // A smoke shape with two eyes
+  Shade: monsterSvg("M12 2c6 0 9 4 9 9 0 4-2 5-1 8l2 3c-3 0-5-1-6-3 0 2-2 3-4 4 1-2 0-3-1-3-2 0-3 2-6 2 2-2 2-3 1-5s-3-3-3-6c0-5 3-9 9-9zM7 9l4 2-3 1.5zM17 9l-4 2 3 1.5z")
+};
+const familyArt = group => MONSTER_SVG[MONSTER_FAMILIES[group]];
 
 // Dungeon names are picked from the day's id, so a day keeps its name
 const DUNGEON_ADJECTIVES = ["Ashen", "Sunken", "Hollow", "Forsaken", "Silent", "Bleeding", "Frozen", "Charred", "Buried",
@@ -949,11 +1054,6 @@ const DUNGEON_PLACES = ["Crypt", "Barrow", "Vault", "Catacomb", "Keep", "Spire",
   "Ruins", "Abbey", "Mine", "Sepulcher", "Grotto", "Bastion", "Cistern", "Undercroft", "Gaol", "Hall", "Tomb", "Den",
   "Chasm", "Reliquary"];
 
-function fnv1a(s) {
-  let h = 0x811c9dc5;
-  for (let n = 0; n < s.length; n++) h = Math.imul(h ^ s.charCodeAt(n), 0x01000193) >>> 0;
-  return h;
-}
 function dungeonName(day) {
   const h = fnv1a(String(day.id));
   const adj = DUNGEON_ADJECTIVES[h % DUNGEON_ADJECTIVES.length];
@@ -1001,37 +1101,90 @@ function exIdOf(node) { return node.closest(".exercise").dataset.ex; }
 
 // Only scrolls if the card of the set you just logged has ended up off screen
 function keepInView(exId) {
-  const card = [...document.querySelectorAll("#run .exercise")].find(c => c.dataset.ex === exId);
+  const card = monsterCard(exId);
   if (!card || el("run").offsetParent === null) return;
   const r = card.getBoundingClientRect();
   if (r.bottom <= 0 || r.top >= document.querySelector(".bottom").getBoundingClientRect().top) card.scrollIntoView({ block: "nearest" });
 }
 
+const fmtNum = n => n.toLocaleString("en-US");
+const PR_TAG = '<span class="pr">PR</span>';
+function hpLeft(m) { return Math.max(0, (m.health - m.damage) / m.health * 100); }
+function setNumberHtml(n, pr) { return (n + 1) + (pr ? PR_TAG : ""); }
+
 function renderMonster(day, i, ex, k) {
   const rows = rowsFor(day, ex);
-  const prs = sessionPRs(ex.name, rows.map(s => forType(ex.type, s)));
+  const m = monsterState(day, ex);
   const done = rows.filter(s => s.done).length;
   const last = lastSession(ex.name);
   const hint = overloadHint(ex, last);
   const isOpen = openCards.has(ex.id), planOpen = openPlans.has(ex.id);
   const g = groupOf(ex.category);
+  const who = monsterIdentity(ex);
   const target = `${ex.sets} \u00d7 ${targetText(ex)}${ex.rir ? " \u00b7 " + esc(ex.rir) : ""}`;
   const hintTag = { weight: "add weight", reps: "make it harder", time: "go longer" }[ex.type];
 
   return `
-    <div class="card exercise" data-ex="${esc(ex.id)}" data-name="${esc(ex.name)}">
+    <div class="card exercise monster${m.boss ? " boss" : ""}${m.slain ? " slain" : ""}" data-ex="${esc(ex.id)}" data-name="${esc(ex.name)}">
       <div class="ex-head">
         <button type="button" class="handle" onpointerdown="dragStart(event,'ex',${i},${k})" aria-label="Drag to reorder ${esc(ex.name)}">${GRIP_SVG}</button>
         <button type="button" class="ex-title" onclick="toggleCard(exIdOf(this))" aria-expanded="${isOpen}">
-          <span class="ex-name"><span class="foe-icon g-${g}">${GROUP_ICON[g]}</span><strong>${esc(ex.name)}</strong></span>
-          <span class="ex-meta">${esc(ex.category)} &middot; ${target}${done ? ` &middot; ${done}/${rows.length} sets` : ""}${prs.some(Boolean) ? ' <span class="pr">PR</span>' : ""}</span>
+          <span class="ex-name"><span class="foe-icon g-${g}">${MONSTER_SVG[who.family]}</span><span class="foe-names"><span class="monster-name">${esc(who.name)}</span><strong>${esc(ex.name)}</strong></span></span>
+          <span class="ex-meta">${esc(ex.category)} &middot; ${target}${done ? ` &middot; ${done}/${rows.length} sets` : ""} <span class="ex-pr">${m.crits.some(Boolean) ? PR_TAG : ""}</span></span>
           <span class="ex-last">${last ? "Last: " + esc(formatSets(last.sets)) : "No history yet"}${hint ? ` <span class="hint-tag">&middot;&nbsp;${hintTag}</span>` : ""}</span>
         </button>
         <button type="button" class="btn plan-toggle" onclick="togglePlan(exIdOf(this))" aria-expanded="${planOpen}">Plan</button>
       </div>
-      ${isOpen ? renderSets(i, ex, rows, prs, last, hint) : ""}
+      <div class="hp-row">
+        <div class="hp" aria-hidden="true"><i style="width:${hpLeft(m)}%"></i></div>
+        <span class="hp-text">${fmtNum(m.damage)} / ${fmtNum(m.health)}</span>
+        <span class="stamp">${m.slain ? "SLAIN" : ""}</span>
+      </div>
+      ${isOpen ? renderSets(i, ex, rows, m.crits, last, hint) : ""}
       ${planOpen ? renderPlanFields(i, ex) : ""}
     </div>`;
+}
+
+function monsterCard(exId) { return [...document.querySelectorAll("#run .exercise")].find(c => c.dataset.ex === exId); }
+
+// Updates a card's health, SLAIN and PR marks in place, so a box being typed in keeps its focus
+function refreshCombat(i, id) {
+  const card = monsterCard(id), day = state.plan[i];
+  if (!card) return;
+  const m = monsterState(day, findEx(i, id));
+  card.classList.toggle("slain", m.slain);
+  card.querySelector(".hp > i").style.width = hpLeft(m) + "%";
+  card.querySelector(".hp-text").textContent = fmtNum(m.damage) + " / " + fmtNum(m.health);
+  card.querySelector(".stamp").textContent = m.slain ? "SLAIN" : "";
+  card.querySelector(".ex-pr").innerHTML = m.crits.some(Boolean) ? PR_TAG : "";
+  card.querySelectorAll(".set-n").forEach((node, n) => node.innerHTML = setNumberHtml(n, m.crits[n]));
+}
+
+// Effects for the set just ticked. CSS only; nothing waits for them.
+function hitEffects(exId, before, after, volume, crit) {
+  const card = monsterCard(exId);
+  if (!card) return;
+  // The card was just redrawn: start the bar where it was, so it animates down
+  const bar = card.querySelector(".hp > i");
+  bar.style.transition = "none";
+  bar.style.width = hpLeft(before) + "%";
+  void bar.offsetWidth;
+  bar.style.transition = "";
+  bar.style.width = hpLeft(after) + "%";
+
+  const float = document.createElement("span");
+  float.className = "dmg-float" + (crit ? " crit" : "");
+  float.textContent = (crit ? "CRIT " : "") + fmtNum(volume);
+  float.addEventListener("animationend", () => float.remove());
+  setTimeout(() => float.remove(), 450); // in case the animation never runs
+  card.querySelector(".hp-row").append(float);
+
+  const effects = [crit && "shake", after.slain && !before.slain && "fx-slay"].filter(Boolean);
+  if (effects.length) {
+    card.classList.add(...effects);
+    // Taken off again, or they would replay when the tab is shown again
+    setTimeout(() => card.classList.remove(...effects), 400);
+  }
 }
 
 function renderSets(i, ex, rows, prs, last, hint) {
@@ -1055,7 +1208,7 @@ function renderSets(i, ex, rows, prs, last, hint) {
     }
     return `
       <div class="set-row${s.done ? " done" : ""}">
-        <span class="set-n">${n + 1}${prs[n] ? '<span class="pr">PR</span>' : ""}</span>${inputs}
+        <span class="set-n">${setNumberHtml(n, prs[n])}</span>${inputs}
         <button type="button" class="btn tick${s.done ? " on" : ""}" onclick="toggleDone(${i},exIdOf(this),${n})" aria-pressed="${s.done}" aria-label="Set ${n + 1} done">${CHECK_SVG}</button>
         ${n >= ex.sets ? `<button type="button" class="btn danger remove-set" onclick="removeSetRow(${i},exIdOf(this),${n})" aria-label="Remove set ${n + 1}">&times;</button>` : ""}
       </div>`;
@@ -1100,7 +1253,7 @@ function timeOptions(current) {
 function renderDungeonCard(day, i) {
   const icons = day.exercises.map(e => {
     const g = groupOf(e.category);
-    return `<span class="foe-icon g-${g}" data-group="${g}" title="${esc(e.name)}" role="img" aria-label="${esc(e.name)}">${GROUP_ICON[g]}</span>`;
+    return `<span class="foe-icon g-${g}" data-group="${g}" title="${esc(e.name)}" role="img" aria-label="${esc(e.name)}">${familyArt(g)}</span>`;
   }).join("");
   const manage = day.collapsed ? "" : `
         <button type="button" class="btn wide" onclick="openLibrary('add', ${i})">+ Add monster</button>
