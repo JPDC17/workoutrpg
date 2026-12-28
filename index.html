@@ -990,6 +990,7 @@ function abandonRun(dayIndex) {
   if (!day.session) { toast("No sets to clear yet."); return; }
   if (!confirm("Clear the sets you've entered for " + day.name + "? Nothing will be saved to the Chronicle.")) return;
   day.session = state.settings.openRun = null;
+  day.light = false;
   save(); renderDungeons();
 }
 
@@ -1397,6 +1398,7 @@ function clearDungeon(dayIndex) {
   state.gold += rewards.gold;
   const loot = addLoot(items);
   day.session = null;
+  day.light = false; // a per-run choice; the entry above keeps it
   const bounties = payBounties();
   loot.kept.push(...bounties.loot.kept);
   loot.salvaged.push(...bounties.loot.salvaged);
