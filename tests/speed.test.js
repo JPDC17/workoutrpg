@@ -247,6 +247,8 @@ test('a run ticked again after Abandon is remembered, and a stored day that is g
   await tick(page, 'Bench Press', 1);
   page.once('dialog', d => d.accept());
   await page.click('text=Abandon run');
+  await page.click('text=Enter dungeon');
+  await openCard(page, 'Bench Press');
   await tick(page, 'Bench Press', 1);
   await page.reload();
   assert.ok(await page.isVisible('#run'));

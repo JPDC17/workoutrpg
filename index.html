@@ -994,11 +994,10 @@ function toggleLight(dayIndex) {
 
 function abandonRun(dayIndex) {
   const day = state.plan[dayIndex];
-  if (!day.session) { toast("No sets to clear yet."); return; }
-  if (!confirm("Clear the sets you've entered for " + day.name + "? Nothing will be saved to the Chronicle.")) return;
-  day.session = state.settings.openRun = null;
+  if (day.session && !confirm("Clear the sets you've entered for " + day.name + "? Nothing will be saved to the Chronicle.")) return;
+  day.session = null;
   day.light = false;
-  save(); renderDungeons();
+  closeRun();
 }
 
 // Exercises
@@ -1061,7 +1060,6 @@ function editableSets(dayIndex, exId) {
   const day = state.plan[dayIndex], ex = findEx(dayIndex, exId);
   if (!day.session) {
     day.session = { started: new Date().toISOString(), omen: omenFor(day, todayStr()).id, swiftRests: 0, sets: {} };
-    state.settings.openRun = day.id; // again, in case the run was abandoned and is being redone
   }
   const rows = day.session.sets[exId] || (day.session.sets[exId] = []);
   while (rows.length < ex.sets) rows.push(emptySet());
