@@ -38,6 +38,7 @@ test('cleanState defaults and repairs every field', async () => {
     cleanState({
       gold: -5, bonusXp: 'lots', plan: 'x', log: {}, junk: 1,
       hero: { name: 'Kael', archetype: 'wizard' },
+      inventory: [{ id: 'i1', slot: 'weapon', name: 'Maul' }],
       equipped: { weapon: 'i1', helm: 5, cape: 'i2' },
       quests: { bounties: 'x', missedDungeonWeeks: -2 },
       settings: { autoRecovery: false, lastPreset: 'x', importedKeys: ['a', 3] }

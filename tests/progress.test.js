@@ -99,7 +99,9 @@ test('clear dungeon writes the log entry, pays gold, shows results with level-up
   assert.equal(after.session, null);
   const e = after.entry;
   assert.ok(e.id && !isNaN(new Date(e.date)));
-  assert.deepEqual([e.day, e.dungeon, e.light, e.imported, e.xp, e.gold, e.crits, e.loot], ['Push', after.name, false, false, 110, 25, 0, []]);
+  assert.deepEqual([e.day, e.dungeon, e.light, e.imported, e.xp, e.gold, e.crits], ['Push', after.name, false, false, 110, 25, 0]);
+  assert.deepEqual(e.loot, await page.evaluate(() => state.inventory.map(i => i.id)));
+  assert.equal(e.loot.length, 1);   // no full clear and no crit: one roll
   assert.deepEqual(e.exercises.map(x => [x.name, x.type, x.category, x.sets.length, x.damage, x.health, x.slain, x.boss]), [
     ['Bench Press', 'weight', 'Push - Chest', 2, 1000, 1000, true, false],
     ['Overhead Press', 'weight', 'Push - Shoulders', 1, 250, 500, false, true]

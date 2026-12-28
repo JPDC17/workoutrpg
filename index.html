@@ -132,6 +132,58 @@
   .level-up { font: 700 22px/1.3 var(--head); color: var(--gold); margin: 14px 0; }
   #results > .btn { width: 100%; margin-top: 12px; }
 
+  /* Loot cards: face down until tapped. --r is the rarity colour. */
+  .r-common { --r: var(--common); }
+  .r-magic { --r: var(--magic); }
+  .r-rare { --r: var(--rare); }
+  .r-legendary { --r: var(--legendary); }
+  #loot h3 { margin: 16px 0 8px; font-size: 18px; }
+  .loot-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .loot-card {
+    min-width: 0; min-height: 150px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    background: var(--card); border: 2px solid var(--r); border-radius: 10px; overflow-wrap: anywhere;
+  }
+  .loot-card svg { width: 40px; height: 40px; fill: var(--r); }
+  .loot-card .back { display: grid; place-items: center; }
+  .loot-card.flipped { animation: flip .3s ease-out; }
+  @keyframes flip { from { transform: scaleX(0); } }
+  #flipAll { width: 100%; }
+  .item-name { font: 700 16px/1.25 var(--head); color: var(--r); }
+  .item-info { color: var(--muted); font-size: 13px; }
+  .bonus { font-size: 14px; }
+  .salvaged { list-style: none; margin: 6px 0; padding: 0; }
+  .salvaged li { color: var(--r); font-weight: 600; }
+
+  /* Hero */
+  #tab-hero .card { margin-bottom: 12px; padding: 12px; }
+  #tab-hero h3 { font-size: 18px; }
+  .portrait-row { display: flex; align-items: center; gap: 12px; }
+  .portrait { flex: 0 0 80px; height: 80px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+  .portrait svg { display: block; width: 100%; height: 100%; fill: var(--gold); }
+  .portrait-row > div:last-child { flex: 1; min-width: 0; }
+  .stat { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 6px 0; }
+  .stat .xp { margin: 0; }
+  .gear-slot, .bag-item { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  .gear-slot { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-bottom: 6px; padding: 6px 10px; text-align: left; }
+  .gear-slot.filled, .bag-item { border: 2px solid var(--r); }
+  .gear-slot svg { flex: 0 0 26px; height: 26px; fill: var(--r, var(--muted)); }
+  .gear-slot span { min-width: 0; display: flex; flex-direction: column; }
+  .bag { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); grid-auto-flow: row dense; gap: 8px; }
+  .bag-item { position: relative; aspect-ratio: 1; min-height: 44px; padding: 0; display: grid; place-items: center; }
+  .bag-item svg { width: 60%; height: 60%; fill: var(--r); }
+  .bag-item .worn { position: absolute; right: 3px; bottom: 0; font-size: 11px; font-weight: 700; color: var(--gold); }
+  .bag-item[aria-expanded="true"], .gear-slot[aria-expanded="true"] { background: rgba(201, 160, 74, .18); }
+  .item-detail { grid-column: 1 / -1; margin-bottom: 8px; padding: 10px; background: var(--bg); border: 1px solid var(--r); border-radius: 8px; }
+  .item-detail .row-buttons { margin-top: 8px; }
+  #tab-hero .wide-btn { width: 100%; }
+  .ledger-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .ledger-add input { width: 100%; }
+  #bwDate { grid-column: 1 / -1; }
+  .bw-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .bw-list li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 6px 0; }
+  .bw-list li span:first-child { flex: 1; min-width: 0; }
+  summary { cursor: pointer; min-height: 44px; padding: 10px 0; font-weight: 600; }
+
   /* Dungeon run */
   .run-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
   .run-top .btn { display: inline-flex; align-items: center; gap: 4px; }
@@ -264,7 +316,16 @@
   </section>
   <section id="tab-hero" hidden>
     <h2>Hero</h2>
-    <div class="card"><p class="muted">Your hero is resting.</p></div>
+    <div id="heroSheet"></div>
+    <div class="card">
+      <h3>Ledger</h3>
+      <div class="ledger-add">
+        <input type="date" id="bwDate" aria-label="Date">
+        <input id="bwWeight" inputmode="decimal" placeholder="Weight (lbs)" aria-label="Bodyweight" autocomplete="off">
+        <button type="button" class="btn primary" onclick="addBodyweight()">Add</button>
+      </div>
+      <div id="bodyweight"></div>
+    </div>
   </section>
   <section id="tab-chronicle" hidden>
     <h2>Chronicle</h2>
@@ -427,6 +488,8 @@ const EFFORT_OPTIONS = ["RIR 0", "RIR 1", "RIR 2", "RIR 3", "RIR 4", "RPE 6", "R
 // Everything that is loaded is cleaned first, so old or broken data can't stop the page loading.
 const ARCHETYPES = ["warden", "reaver", "hexblade"];
 const SLOTS = ["weapon", "helm", "chest", "gloves", "boots", "amulet", "ring"];
+const STATS = ["strength", "grip", "vitality", "endurance"];
+const RARITIES = ["common", "magic", "rare", "legendary"];
 
 function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
 function list(v) { return Array.isArray(v) ? v : []; }
@@ -521,6 +584,37 @@ function cleanLogExercise(e) {
   };
 }
 
+function cleanItem(i) {
+  if (!isObj(i) || !SLOTS.includes(i.slot) || !text(i.name)) return null;
+  const bonuses = list(i.bonuses).filter(isObj).map(b => {
+    const pct = count(b.pct);
+    if (!pct) return null;
+    if (b.kind === "gold") return { kind: "gold", pct };
+    return b.kind === "xp" && STATS.includes(b.stat) ? { kind: "xp", stat: b.stat, pct } : null;
+  }).filter(Boolean);
+  return {
+    id: text(i.id) || uid(), slot: i.slot, rarity: RARITIES.includes(i.rarity) ? i.rarity : "common",
+    name: i.name, bonuses, found: text(i.found) || new Date().toISOString()
+  };
+}
+
+function cleanInventory(data) {
+  const seen = new Set();
+  return list(data).map(cleanItem).filter(Boolean).map(item => {
+    while (seen.has(item.id)) item.id = uid();
+    seen.add(item.id);
+    return item;
+  });
+}
+
+// Daily bodyweight entries, newest first
+function cleanBody(data) {
+  return list(data)
+    .filter(b => isObj(b) && /^\d{4}-\d{2}-\d{2}$/.test(b.date) && num(b.weight) > 0)
+    .map(b => ({ date: b.date, weight: num(b.weight) }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
 // Finished workouts, newest first
 function cleanLog(data) {
   const seen = new Set();
@@ -553,16 +647,19 @@ function cleanState(raw) {
   const equipped = isObj(s.equipped) ? s.equipped : {};
   const quests = isObj(s.quests) ? s.quests : {};
   const settings = isObj(s.settings) ? s.settings : {};
+  const inventory = cleanInventory(s.inventory);
   return {
     version: APP_VERSION,
     hero: cleanHero(s.hero),
     plan: cleanPlan(s.plan),
     log: cleanLog(s.log),
-    bodyweight: list(s.bodyweight),
+    bodyweight: cleanBody(s.bodyweight),
     gold: count(s.gold),
     bonusXp: count(s.bonusXp),
-    inventory: list(s.inventory),
-    equipped: Object.fromEntries(SLOTS.map(slot => [slot, text(equipped[slot])])),
+    inventory,
+    // An equipped id must be an item you own, of that slot
+    equipped: Object.fromEntries(SLOTS.map(slot =>
+      [slot, inventory.some(i => i.slot === slot && i.id === equipped[slot]) ? equipped[slot] : null])),
     quests: {
       weekStart: text(quests.weekStart) || "",
       bounties: list(quests.bounties),
@@ -1124,15 +1221,17 @@ function clearDungeon(dayIndex) {
     });
   }
   if (!exercises.length) { toast("Tick at least one set (\u2713) before clearing the dungeon."); return; }
-  const rewards = runRewards(day);
+  const rewards = runRewards(day, gearMultipliers(state));
   const levelFrom = computeProgress(state).level;
+  const items = Array.from({ length: lootRolls(rewards) }, () => makeItem(rollRarity(rewards.crits, 0, false)));
   state.log.unshift({
     id: uid(), date: new Date().toISOString(), day: day.name, dungeon: dungeonName(day), light: day.light, imported: false,
-    exercises, xp: rewards.xp, gold: rewards.gold, crits: rewards.crits, loot: []
+    exercises, xp: rewards.xp, gold: rewards.gold, crits: rewards.crits, loot: items.map(i => i.id)
   });
   state.gold += rewards.gold;
+  const loot = addLoot(items);
   day.session = null;
-  results = { ...rewards, dungeon: dungeonName(day), monsters: day.exercises.length, levelFrom };
+  results = { ...rewards, dungeon: dungeonName(day), monsters: day.exercises.length, levelFrom, loot, flipped: new Set() };
   runDayId = null;
   save(); renderDungeons();
   window.scrollTo(0, 0);
@@ -1195,6 +1294,144 @@ function deleteEntry(id) {
   save(); renderDungeons();
 }
 
+// ---------- Loot ----------
+// Rules only; every roll goes through rng().
+const INVENTORY_SIZE = 40;
+const CHEST_PRICE = 150;
+const SALVAGE_GOLD = { common: 5, magic: 15, rare: 40, legendary: 100 };
+const GEAR_XP_CAP = 25; // percent, all stats together
+
+const LOOT_PREFIXES = ["Grim", "Ashen", "Rusted", "Gilded", "Hollow", "Tireless", "Scarred", "Emberforged", "Frostbitten",
+  "Stubborn", "Weathered", "Sworn", "Moonlit", "Ragged", "Ironbound", "Solemn"];
+const LOOT_BASES = {
+  weapon: ["Maul", "Cleaver", "War Pick", "Falchion", "Flail", "Halberd", "Hatchet", "Cudgel", "Glaive", "Sabre", "Morningstar"],
+  helm: ["Casque", "Hood", "Sallet", "Coif", "Barbute", "Circlet", "War Mask", "Skullcap", "Bascinet", "Cowl"],
+  chest: ["Hauberk", "Cuirass", "Jerkin", "Brigandine", "Surcoat", "Gambeson", "Breastplate", "Harness", "Vestment", "Lamellar"],
+  gloves: ["Gauntlets", "Wraps", "Grips", "Mitts", "Vambraces", "Handguards", "Knuckles", "Bracers", "Gloves", "Claws"],
+  boots: ["Greaves", "Treads", "Sabatons", "Sandals", "Stompers", "Waders", "Boots", "Footwraps", "Striders", "Clogs"],
+  amulet: ["Talisman", "Pendant", "Torc", "Locket", "Medallion", "Charm", "Choker", "Reliquary", "Ward", "Keepsake"],
+  ring: ["Band", "Signet", "Loop", "Seal", "Coil", "Knot", "Hoop", "Circle", "Spiral", "Thimble"]
+};
+const LOOT_SUFFIXES = ["of the Mule", "of the Dawn Shift", "of Last Reps", "of the Iron Oath", "of the Long Climb",
+  "of Chalk and Ash", "of the Stubborn Ox", "of the Deep Breath", "of the Cold Forge", "of Early Mornings",
+  "of the Heavy Door", "of the Second Wind", "of the Quiet Vow", "of Sore Tomorrows"];
+
+const pick = values => values[Math.floor(rng() * values.length)];
+const rollBetween = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+
+function lootRolls(rewards) { return 1 + (rewards.fullClear ? 1 : 0) + (rewards.crits > 0 ? 1 : 0); }
+
+// Crits (up to +10) and finished campaign acts move weight from common to rare
+function rollRarity(crits, act, forceMagic) {
+  const shift = Math.min(60, Math.min(10, 2 * crits) + 2 * act);
+  const roll = rng() * 100;
+  const common = 60 - shift;
+  const rarity = roll < common ? "common" : roll < common + 28 ? "magic" : roll < 98 ? "rare" : "legendary";
+  return forceMagic && rarity === "common" ? "magic" : rarity;
+}
+
+function makeItem(rarity) {
+  const slot = pick(SLOTS);
+  const name = `${pick(LOOT_PREFIXES)} ${pick(LOOT_BASES[slot])} ${pick(LOOT_SUFFIXES)}`;
+  // One bonus per tier above common
+  const bonuses = Array.from({ length: RARITIES.indexOf(rarity) }, () => {
+    const stat = pick([...STATS, "gold"]);
+    return stat === "gold" ? { kind: "gold", pct: rollBetween(5, 10) } : { kind: "xp", stat, pct: rollBetween(3, 8) };
+  });
+  return { id: uid(), slot, rarity, name, bonuses, found: new Date().toISOString() };
+}
+
+const isEquipped = item => state.equipped[item.slot] === item.id;
+
+// Reward multipliers from what's equipped. Over the XP cap, every stat is scaled down evenly.
+function gearMultipliers(state) {
+  const xp = { strength: 0, grip: 0, vitality: 0, endurance: 0 };
+  let gold = 0;
+  for (const item of state.inventory) {
+    if (state.equipped[item.slot] !== item.id) continue;
+    for (const b of item.bonuses) {
+      if (b.kind === "gold") gold += b.pct;
+      else xp[b.stat] += b.pct;
+    }
+  }
+  const total = STATS.reduce((sum, s) => sum + xp[s], 0);
+  const scale = total > GEAR_XP_CAP ? GEAR_XP_CAP / total : 1;
+  return { xp: Object.fromEntries(STATS.map(s => [s, 1 + xp[s] * scale / 100])), gold: 1 + gold / 100 };
+}
+
+// Puts items in the inventory; what doesn't fit is salvaged for gold. The caller saves.
+function addLoot(items) {
+  const kept = [], salvaged = [];
+  let goldGained = 0;
+  for (const item of items) {
+    if (state.inventory.length < INVENTORY_SIZE) {
+      state.inventory.push(item);
+      kept.push(item);
+    } else {
+      salvaged.push(item);
+      goldGained += SALVAGE_GOLD[item.rarity];
+    }
+  }
+  state.gold += goldGained;
+  return { kept, salvaged, goldGained };
+}
+
+// Which item's details are open on the Hero screen, and where it was tapped ("slot" or "bag")
+let heroPick = null;
+
+function equip(itemId) {
+  const item = state.inventory.find(i => i.id === itemId);
+  if (!item) return;
+  state.equipped[item.slot] = item.id;
+  save(); renderHero();
+}
+
+function salvage(itemId) {
+  const item = state.inventory.find(i => i.id === itemId);
+  if (!item) return;
+  if ((item.rarity === "rare" || item.rarity === "legendary" || isEquipped(item)) &&
+    !confirm("Salvage " + item.name + " for " + SALVAGE_GOLD[item.rarity] + " gold?")) return;
+  if (isEquipped(item)) state.equipped[item.slot] = null;
+  state.inventory = state.inventory.filter(i => i !== item);
+  state.gold += SALVAGE_GOLD[item.rarity];
+  heroPick = null;
+  save(); renderHero(); renderHeroStrip();
+  toast("Salvaged for " + SALVAGE_GOLD[item.rarity] + " gold.");
+}
+
+function buyChest() {
+  if (state.gold < CHEST_PRICE) { toast(`A Mystery Chest costs ${CHEST_PRICE} gold.`); return; }
+  // Buying into a full pack would only turn the gold into less gold
+  if (state.inventory.length >= INVENTORY_SIZE) { toast("Your pack is full. Salvage something first."); return; }
+  const item = makeItem(rollRarity(0, 0, true));
+  state.gold -= CHEST_PRICE;
+  addLoot([item]);
+  heroPick = { id: item.id, from: "bag" };
+  save(); renderHero(); renderHeroStrip();
+  toast("You found " + item.name + "!");
+  document.querySelector(".item-detail").scrollIntoView({ block: "nearest" });
+}
+
+// ---------- Ledger (bodyweight) ----------
+function addBodyweight() {
+  const date = el("bwDate").value || todayStr();
+  const w = num(el("bwWeight").value);
+  if (!(w > 0)) { toast("Enter your bodyweight first."); el("bwWeight").focus(); return; }
+  const existing = state.bodyweight.find(b => b.date === date);
+  if (existing) existing.weight = w;
+  else state.bodyweight.push({ date, weight: w });
+  state.bodyweight.sort((a, b) => b.date.localeCompare(a.date));
+  el("bwWeight").value = "";
+  save(); renderBody();
+  toast("Bodyweight saved for " + fmtDay(date) + ".");
+}
+
+function deleteBodyweight(n) {
+  if (!confirm("Delete this bodyweight entry?")) return;
+  state.bodyweight.splice(n, 1);
+  save(); renderBody();
+}
+
 // ---------- Rendering ----------
 // Monster family art, drawn by hand on a 24 x 24 grid
 function monsterSvg(path) { return `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`; }
@@ -1227,6 +1464,26 @@ function dungeonName(day) {
   const adj = DUNGEON_ADJECTIVES[h % DUNGEON_ADJECTIVES.length];
   return "The " + adj + " " + DUNGEON_PLACES[Math.floor(h / DUNGEON_ADJECTIVES.length) % DUNGEON_PLACES.length];
 }
+
+const artSvg = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`;
+const PORTRAIT_SVG = {
+  // Closed great helm over broad shoulders
+  warden: artSvg("M12 2c4 0 6 3 6 7v7l-3 2H9l-3-2V9c0-4 2-7 6-7zM8 9v2h3v5h2v-5h3V9zM2 23c0-3 2-5 5-5l2 2h6l2-2c3 0 5 2 5 5z"),
+  // Horned helm, bare face, an axe at the shoulder
+  reaver: artSvg("M3 2c0 3 2 5 5 5 1-1 2-2 4-2s3 1 4 2c2 0 3-1 4-3 1 4-1 6-3 7v4c0 3-2 5-5 5s-5-2-5-5v-4C4 10 3 7 3 2zM9 11v2h2v-2zM13 11v2h2v-2zM2 23c1-3 4-4 7-4l3 2 3-2c2 0 3 .5 4 1.500V14l-2-1 1-3c3 0 5 2 5 5s-2 4-4 4v4z"),
+  // Deep hood, two eyes, a blade held upright
+  hexblade: artSvg("M10 1c5 2 8 6 8 11l-2 5H4l-2-5c0-5 3-9 8-11zM10 6c-3 1-4 4-4 6l2 3h4l2-3c0-2-1-5-4-6zM7.500 10l2 1.500-2 .500zM12.500 10l-2 1.500 2 .500zM1 23c1-3 3-5 6-5h6c2 0 4 2 5 5zM20 1l1.500 3v11H23v2h-2v4h-2v-4h-2v-2h1.500V4z")
+};
+const SLOT_SVG = {
+  weapon: artSvg("M20 2h2v2L10 16l2 2-1.500 1.500-2-2L5 21l-2-2 3.500-3.500-2-2L6 12l2 2z"),
+  helm: artSvg("M12 3c5 0 8 4 8 9v8h-5v-7h-2v5h-2v-5H9v7H4v-8c0-5 3-9 8-9z"),
+  chest: artSvg("M4 3h5l3 3 3-3h5l2 6-4 2v10H6V11L2 9z"),
+  gloves: artSvg("M7 3h3v7h1V2h3v8h1V4h3v10l-2 4v4H9v-4l-5-6 2-2 3 3V9H7z"),
+  boots: artSvg("M7 2h8v11l5 3c2 1 2 3 2 5H7zM7 22h15v1H7z"),
+  amulet: artSvg("M4 2h2c0 6 3 9 6 9s6-3 6-9h2c0 6-3 10-6 11l3 4-5 6-5-6 3-4C7 12 4 8 4 2z"),
+  ring: artSvg("M9 2h6l2 3-2 2c3 1 5 4 5 7a8 8 0 0 1-16 0c0-3 2-6 5-7L7 5zM12 9a5 5 0 1 0 0 10 5 5 0 0 0 0-10z")
+};
+const CHEST_BACK_SVG = artSvg("M12 1l9 11-9 11-9-11zM12 6l-5 6 5 6 5-6zM12 9l2.500 3-2.500 3-2.500-3z");
 
 const GRIP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
 const PLUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
@@ -1276,8 +1533,130 @@ function renderResults() {
       ${row("Gold", "+" + fmtNum(r.gold))}
     </div>
     ${level > r.levelFrom ? `<p class="level-up">Level up! Level ${r.levelFrom} &rarr; ${level}</p>` : ""}
-    <div id="loot"></div>
+    <div id="loot">${renderLoot(r)}</div>
     <button type="button" class="btn primary" onclick="closeResults()">Return</button>`;
+}
+
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const bonusText = b => `+${b.pct}% ${b.kind === "gold" ? "gold" : cap(b.stat) + " XP"}`;
+function itemText(item) {
+  return `<span class="item-name">${esc(item.name)}</span>
+    <span class="item-info">${cap(item.rarity)} ${item.slot}</span>
+    ${item.bonuses.map(b => `<span class="bonus">${bonusText(b)}</span>`).join("")}`;
+}
+
+function renderLoot(r) {
+  const { kept, salvaged, goldGained } = r.loot;
+  const cards = kept.map(item => {
+    const up = r.flipped.has(item.id);
+    return `<button type="button" class="loot-card r-${item.rarity}${up ? " flipped" : ""}" data-item="${esc(item.id)}" onclick="flipLoot(this)"${up ? "" : ' aria-label="Hidden loot, tap to reveal"'}>
+      ${up ? SLOT_SVG[item.slot] + itemText(item) : `<span class="back">${CHEST_BACK_SVG}</span>`}
+    </button>`;
+  }).join("");
+  const over = salvaged.length ? `
+    <div class="card">
+      <p class="muted">Your pack is full, so ${plural(salvaged.length, "item")} ${salvaged.length === 1 ? "was" : "were"} salvaged:</p>
+      <ul class="salvaged">${salvaged.map(i => `<li class="r-${i.rarity}">${esc(i.name)}</li>`).join("")}</ul>
+      <strong>+${fmtNum(goldGained)} gold</strong>
+    </div>` : "";
+  return `<h3>Loot</h3>
+    ${kept.length ? `<div class="loot-cards">${cards}</div>` : ""}
+    ${kept.some(i => !r.flipped.has(i.id)) ? '<button type="button" class="btn" id="flipAll" onclick="flipAllLoot()">Flip all</button>' : ""}
+    ${over}`;
+}
+
+function flipLoot(card) {
+  if (card.classList.contains("flipped")) return;
+  results.flipped.add(card.dataset.item);
+  const item = results.loot.kept.find(i => i.id === card.dataset.item);
+  card.classList.add("flipped");
+  card.removeAttribute("aria-label");
+  card.innerHTML = SLOT_SVG[item.slot] + itemText(item);
+  if (el("flipAll") && results.loot.kept.every(i => results.flipped.has(i.id))) el("flipAll").hidden = true;
+}
+
+function flipAllLoot() {
+  document.querySelectorAll("#loot .loot-card").forEach(flipLoot);
+}
+
+// Hero screen
+function renderHero() {
+  const p = computeProgress(state);
+  const hero = state.hero || { name: "Hero", archetype: ARCHETYPES[0] };
+  const gear = gearMultipliers(state);
+  const gearXp = STATS.filter(s => gear.xp[s] > 1).map(s => `+${+((gear.xp[s] - 1) * 100).toFixed(1)}% ${cap(s)} XP`);
+  if (gear.gold > 1) gearXp.push(`+${Math.round((gear.gold - 1) * 100)}% gold`);
+  const top = Math.max(10, ...Object.values(p.stats));
+  const open = (item, from) => !!heroPick && heroPick.from === from && heroPick.id === item.id;
+  const detail = item => `
+    <div class="item-detail r-${item.rarity}">
+      <div class="foe-names">${itemText(item)}</div>
+      <div class="row-buttons">
+        <button type="button" class="btn primary" data-item="${esc(item.id)}" onclick="equip(this.dataset.item)"${isEquipped(item) ? " disabled" : ""}>${isEquipped(item) ? "Equipped" : "Equip"}</button>
+        <button type="button" class="btn danger" data-item="${esc(item.id)}" onclick="salvage(this.dataset.item)">Salvage (${SALVAGE_GOLD[item.rarity]} gold)</button>
+      </div>
+    </div>`;
+  const slots = SLOTS.map(slot => {
+    const item = state.inventory.find(i => i.slot === slot && isEquipped(i));
+    const inner = `${SLOT_SVG[slot]}<span><span class="item-info">${cap(slot)}</span>${item ? `<span class="item-name">${esc(item.name)}</span>` : '<span class="muted">Empty</span>'}</span>`;
+    return item
+      ? `<button type="button" class="gear-slot filled r-${item.rarity}" data-slot="${slot}" data-item="${esc(item.id)}" onclick="pickItem(this.dataset.item,'slot')" aria-expanded="${open(item, "slot")}">${inner}</button>${open(item, "slot") ? detail(item) : ""}`
+      : `<div class="gear-slot" data-slot="${slot}">${inner}</div>`;
+  }).join("");
+  const bag = state.inventory.map(item => `<button type="button" class="bag-item r-${item.rarity}" data-item="${esc(item.id)}" onclick="pickItem(this.dataset.item,'bag')" aria-expanded="${open(item, "bag")}" aria-label="${esc(item.name)}, ${item.rarity} ${item.slot}${isEquipped(item) ? ", equipped" : ""}">${SLOT_SVG[item.slot]}${isEquipped(item) ? '<span class="worn">E</span>' : ""}</button>${open(item, "bag") ? detail(item) : ""}`).join("");
+
+  el("heroSheet").innerHTML = `
+    <div class="card">
+      <div class="portrait-row">
+        <div class="portrait">${PORTRAIT_SVG[hero.archetype]}</div>
+        <div>
+          <strong class="hero-name">${esc(hero.name)}</strong>
+          <div class="muted">${cap(hero.archetype)} &middot; Level ${p.level}</div>
+          <div class="xp" aria-hidden="true"><i style="width:${p.into / p.need * 100}%"></i></div>
+          <div class="xp-text">${fmtNum(p.into)} / ${fmtNum(p.need)} XP</div>
+        </div>
+      </div>
+      ${STATS.map(s => `<div class="stat"><span>${cap(s)}</span><div class="xp" aria-hidden="true"><i style="width:${p.stats[s] / top * 100}%"></i></div><strong>${fmtNum(p.stats[s])}</strong></div>`).join("")}
+    </div>
+    <div class="card">
+      <h3>Gear</h3>
+      ${slots}
+      <p class="muted">${gearXp.length ? gearXp.join(" &middot; ") : "No gear bonuses yet."}</p>
+    </div>
+    <div class="card">
+      <h3>Inventory ${state.inventory.length} / ${INVENTORY_SIZE}</h3>
+      ${state.inventory.length ? `<div class="bag">${bag}</div>` : '<p class="muted">Clear a dungeon to find loot.</p>'}
+    </div>
+    <div class="card">
+      <button type="button" class="btn primary wide-btn" onclick="buyChest()">Mystery Chest &middot; ${CHEST_PRICE} gold</button>
+      <p class="muted">One item, magic or better. You have ${fmtNum(state.gold)} gold.</p>
+    </div>`;
+  // Today, unless another date has been picked
+  el("bwDate").defaultValue = todayStr();
+  renderBody();
+}
+
+// Tapping the open item again closes it
+function pickItem(id, from) {
+  heroPick = heroPick && heroPick.id === id && heroPick.from === from ? null : { id, from };
+  renderHero();
+}
+
+function renderBody() {
+  const box = el("bodyweight"), bodyweight = state.bodyweight;
+  if (!bodyweight.length) { box.innerHTML = '<p class="muted">No entries yet.</p>'; return; }
+  const fmt = n => (Math.round(n * 10) / 10).toString();
+  const change = (a, b) => { const c = a - b; return (c > 0 ? "+" : c < 0 ? "\u2212" : "\u00b1") + fmt(Math.abs(c)); };
+  const oldest = bodyweight[bodyweight.length - 1], latest = bodyweight[0];
+  const row = (b, n) => `<li><span>${esc(fmtDay(b.date))}</span><strong>${fmt(b.weight)} lbs</strong>
+      <span class="muted">${bodyweight[n + 1] ? change(b.weight, bodyweight[n + 1].weight) : ""}</span>
+      <button type="button" class="btn danger" onclick="deleteBodyweight(${n})" aria-label="Delete entry">&times;</button></li>`;
+  const recent = bodyweight.slice(0, 7).map((b, n) => row(b, n)).join("");
+  const older = bodyweight.slice(7).map((b, n) => row(b, n + 7)).join("");
+  box.innerHTML =
+    (bodyweight.length > 1 ? `<p class="muted">Change since ${esc(fmtDay(oldest.date))}: <strong>${change(latest.weight, oldest.weight)} lbs</strong></p>` : "") +
+    `<ul class="bw-list">${recent}</ul>` +
+    (older ? `<details><summary>Older entries (${bodyweight.length - 7})</summary><ul class="bw-list">${older}</ul></details>` : "");
 }
 
 function closeResults() {
@@ -1540,6 +1919,7 @@ function setTab(name) {
     if (on) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   }
+  if (name === "hero") renderHero();
   window.scrollTo(0, 0);
 }
 
