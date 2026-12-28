@@ -61,17 +61,15 @@ test('cleanState defaults and repairs every field', async () => {
   await browser.close();
 });
 
-// No page.reload() here: headless Chromium now and then loses file:// localStorage across a reload.
-test('save writes the state and loadState reads it back; old app keys are untouched', async () => {
+test('save writes the state and a reload reads it back; old app keys are untouched', async () => {
   const { browser, page } = await openApp({ state: { gold: 12 } });
-  const result = await page.evaluate(() => {
+  await page.evaluate(() => {
     localStorage.setItem('workoutPlan', 'old');
     state.gold += 3;
     save();
-    const loaded = loadState();
-    return [loaded.gold, loaded.hero.name, localStorage.getItem('workoutPlan')];
   });
-  assert.deepEqual(result, [15, 'Tester', 'old']);
+  await page.reload();
+  assert.deepEqual(await page.evaluate(() => [state.gold, state.hero.name, localStorage.getItem('workoutPlan')]), [15, 'Tester', 'old']);
   await browser.close();
 });
 

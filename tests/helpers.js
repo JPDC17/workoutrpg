@@ -1,10 +1,12 @@
 // Shared test helper: opens index.html in a phone-sized browser with fresh storage.
 const { after } = require('node:test');
+const fs = require('node:fs');
 const path = require('node:path');
-const { pathToFileURL } = require('node:url');
 const { chromium, devices } = require('playwright');
 
-const APP_URL = pathToFileURL(path.join(__dirname, '..', 'index.html')).href;
+const APP_FILE = path.join(__dirname, '..', 'index.html');
+// Served from a fake http origin: on file:// headless Chromium often loses localStorage across a reload.
+const APP_URL = 'http://app.test/index.html';
 const STORAGE_KEY = 'workoutRpg';
 
 // A failed assertion skips the test's own browser.close(); close leftovers so the run can't hang.
@@ -25,13 +27,16 @@ async function openApp({ state, rawStorage, seed, viewport } = {}) {
   browsers.push(browser);
   const context = await browser.newContext({ ...devices['iPhone 13'], ...(viewport && { viewport }) });
   // The app must work offline (web fonts are optional), so tests never touch the network.
-  await context.route(/^https?:/, route => route.abort());
+  // Only the app itself is served.
+  await context.route(/^https?:/, route => route.request().url() === APP_URL
+    ? route.fulfill({ contentType: 'text/html; charset=utf-8', body: fs.readFileSync(APP_FILE) })
+    : route.abort());
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   // Write storage once, before the page script runs; a reload keeps whatever the app saved.
   await page.addInitScript(([key, value]) => {
-    if (window.name === 'seeded') return;   // window.name survives a reload; sessionStorage is flaky on file://
+    if (window.name === 'seeded') return;   // window.name survives a reload
     localStorage.setItem(key, value);
     window.name = 'seeded';
   }, [STORAGE_KEY, stored]);
