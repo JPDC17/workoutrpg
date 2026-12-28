@@ -517,6 +517,7 @@ function pickFromLibrary(name) {
   const i = lib.day, day = state.plan[i];
   if (lib.mode === "swap") {
     const ex = findEx(i, lib.exId);
+    if (day.exercises.some(e => e.id !== ex.id && e.name === name)) { toast(name + " is already in " + day.name + "."); return; }
     const old = ex.name;
     ex.name = name;
     ex.category = categoryOf(name);

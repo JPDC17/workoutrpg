@@ -119,6 +119,20 @@ test('swap offers alternatives from the same muscle group and keeps targets', as
   await browser.close();
 });
 
+test('swap refuses an exercise that is already in the day', async () => {
+  const exercises = [{ id: 'x1', name: 'Bench Press' }, { id: 'x2', name: 'Incline Bench Press' }];
+  const session = { started: '2026-12-28T10:00:00.000Z', sets: { x1: [{ weight: '135', reps: '5', done: true }] } };
+  const { browser, page, errors } = await openApp({ state: { plan: [{ name: 'Push', exercises, session }] } });
+  await page.evaluate(() => openLibrary('swap', 0, 'x1'));
+  const before = await page.evaluate(() => JSON.stringify(state.plan));
+  await page.click(item('Incline Bench Press'));
+  assert.match(await page.textContent('#toast'), /already in/);
+  assert.ok(await page.isVisible('#sheet'));
+  assert.equal(await page.evaluate(() => JSON.stringify(state.plan)), before);
+  assert.deepEqual(errors, []);
+  await browser.close();
+});
+
 test('days can be renamed, copied (new exercise ids), collapsed and deleted', async () => {
   const session = { started: '2026-12-28T10:00:00.000Z', sets: {} };
   const plan = [{ name: 'Push', exercises: [{ name: 'Bench Press' }], session }];
