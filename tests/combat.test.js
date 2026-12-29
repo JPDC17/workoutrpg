@@ -204,9 +204,15 @@ test('monsters: a family per group, a stable adjective and hand-drawn art', asyn
   assert.ok(r.art.every(Boolean));
   const name = await page.evaluate(() => monsterIdentity(state.plan[0].exercises[0]).name);
   assert.equal(await page.textContent(`${BP} .monster-name`), name);
-  // Blood red is faint on the card, so Core art carries a light outline
-  const stroke = await page.locator(`${card('Plank')} .foe-icon svg`).evaluate(s => getComputedStyle(s).stroke);
-  assert.equal(stroke, 'rgb(232, 220, 192)');
+  // Monster art is a 16 x 16 pixel sprite shown at a whole-number scale; the Core serpent keeps its light highlights
+  const px = await page.locator(`${card('Plank')} .foe-icon svg`).evaluate(s => ({
+    pixel: s.classList.contains('px'), box: s.getAttribute('viewBox'), w: s.getBoundingClientRect().width,
+    fills: [...s.querySelectorAll('path')].map(p => p.getAttribute('fill'))
+  }));
+  assert.ok(px.pixel);
+  assert.equal(px.box, '0 0 16 16');
+  assert.equal(px.w % 16, 0);
+  assert.ok(px.fills.includes('#D2503C'));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
   await browser.close();

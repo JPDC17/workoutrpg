@@ -30,7 +30,7 @@
   body[data-act="5"] { --line: rgba(142, 27, 18, .9); --wash: rgba(142, 27, 18, .32); }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+  html { background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-bottom: calc(var(--bottom-h) + 8px); }
   body { margin: 0; min-height: 100vh; color: var(--text); font: 16px/1.45 var(--body); }
   /* Stone background: grain gradient plus a vignette */
   body::before {
@@ -61,7 +61,10 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px;
   }
   nav.tabs button[aria-current="page"] { color: var(--gold); box-shadow: inset 0 2px 0 var(--ember); }
-  nav.tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  nav.tabs svg { width: 32px; height: 32px; }
+  /* Pixel art: drawn on a 16 x 16 grid, shown at 2x, 3x or 4x so every pixel stays square */
+  svg.px { image-rendering: pixelated; }
+  svg.px path { stroke: none; }
   /* Recovery bar: one row above the tabs. The fill drains as the rest runs out. */
   #recovery { position: relative; background: var(--card); border-top: 1px solid var(--line); }
   #recovery.done { background: var(--ember); color: var(--bg); }
@@ -107,7 +110,7 @@
   #firstRun h2 { margin: 0; }
   .archetypes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .archetypes .btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 2px; background: var(--card); }
-  .archetypes svg { width: 100%; max-width: 72px; aspect-ratio: 1; fill: var(--gold); }
+  .archetypes svg { width: 64px; height: 64px; }
   #firstRun [aria-pressed="true"] { border-color: var(--gold); background: rgba(201, 160, 74, .18); color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
   #firstRun .card p { margin: 0 0 8px; }
 
@@ -129,13 +132,11 @@
   .light-badge { border: 1px solid var(--gold); border-radius: 999px; padding: 0 10px; color: var(--gold); font-size: 13px; }
   .foe-icons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .foe-icon {
-    width: 34px; height: 34px; display: grid; place-items: center; border-radius: 6px;
+    width: 40px; height: 40px; display: grid; place-items: center; border-radius: 6px;
     border: 1px solid var(--g); background: rgba(232, 220, 192, .1); color: var(--g);
   }
-  .foe-icon svg { width: 24px; height: 24px; fill: currentColor; }
-  /* Blood red is faint on the cards, so Core art gets a parchment outline */
+  .foe-icon svg { width: 32px; height: 32px; }
   .foe-icon.g-core { border-color: var(--ember); }
-  .foe-icon.g-core svg { stroke: var(--text); stroke-width: .9; stroke-linejoin: round; }
   .g-push { --g: var(--push); }
   .g-pull { --g: var(--pull); }
   .g-legs { --g: var(--legs); }
@@ -221,7 +222,8 @@
     min-width: 0; min-height: 150px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
     background: var(--card); border: 2px solid var(--r); border-radius: 10px; overflow-wrap: anywhere;
   }
-  .loot-card svg { width: 40px; height: 40px; fill: var(--r); }
+  .loot-card svg { width: 48px; height: 48px; }
+  .loot-card .back svg { fill: var(--r); }
   .loot-card .back { display: grid; place-items: center; }
   .loot-card.flipped { animation: flip .3s ease-out; }
   @keyframes flip { from { transform: scaleX(0); } }
@@ -236,19 +238,19 @@
   #tab-hero .card { margin-bottom: 12px; padding: 12px; }
   #tab-hero h3 { font-size: 18px; }
   .portrait-row { display: flex; align-items: center; gap: 12px; }
-  .portrait { flex: 0 0 80px; height: 80px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
-  .portrait svg { display: block; width: 100%; height: 100%; fill: var(--gold); }
+  .portrait { flex: 0 0 80px; height: 80px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+  .portrait svg { display: block; width: 64px; height: 64px; }
   .portrait-row > div:last-child { flex: 1; min-width: 0; }
   .stat { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 6px 0; }
   .stat .xp { margin: 0; }
   .gear-slot, .bag-item { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
   .gear-slot { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-bottom: 6px; padding: 6px 10px; text-align: left; }
   .gear-slot.filled, .bag-item { border: 2px solid var(--r); }
-  .gear-slot svg { flex: 0 0 26px; height: 26px; fill: var(--r, var(--muted)); }
+  .gear-slot svg { flex: 0 0 32px; height: 32px; }
   .gear-slot span { min-width: 0; display: flex; flex-direction: column; }
   .bag { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); grid-auto-flow: row dense; gap: 8px; }
   .bag-item { position: relative; aspect-ratio: 1; min-height: 44px; padding: 0; display: grid; place-items: center; }
-  .bag-item svg { width: 60%; height: 60%; fill: var(--r); }
+  .bag-item svg { width: 32px; height: 32px; }
   .bag-item .worn { position: absolute; right: 3px; bottom: 0; font-size: 11px; font-weight: 700; color: var(--gold); }
   .bag-item[aria-expanded="true"], .gear-slot[aria-expanded="true"] { background: rgba(201, 160, 74, .18); }
   .item-detail { scroll-margin-bottom: calc(var(--bottom-h) + 16px); grid-column: 1 / -1; margin-bottom: 8px; padding: 10px; background: var(--bg); border: 1px solid var(--r); border-radius: 8px; }
@@ -275,8 +277,8 @@
   .ex-title { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 4px 0; }
   .ex-name { display: flex; align-items: center; gap: 8px; }
   .ex-name strong { min-width: 0; font-size: 17px; line-height: 1.25; }
-  .ex-name .foe-icon { flex: 0 0 48px; height: 48px; }
-  .ex-name .foe-icon svg { width: 38px; height: 38px; }
+  .ex-name .foe-icon { flex: 0 0 56px; height: 56px; }
+  .ex-name .foe-icon svg { width: 48px; height: 48px; }
   .foe-names { min-width: 0; display: flex; flex-direction: column; }
   .monster-name { font: 700 16px/1.2 var(--head); color: var(--gold); letter-spacing: .03em; }
   .ex-meta, .ex-last { color: var(--muted); font-size: 14px; }
@@ -306,8 +308,8 @@
   .row-buttons .btn { flex: 1; }
   /* Combat */
   .monster.boss { border: 2px solid var(--gold); box-shadow: inset 0 0 0 3px var(--card), inset 0 0 0 4px var(--line); padding: 12px 10px; }
-  .boss .ex-name .foe-icon { flex-basis: 64px; height: 64px; }
-  .boss .ex-name .foe-icon svg { width: 52px; height: 52px; }
+  .boss .ex-name .foe-icon { flex-basis: 72px; height: 72px; }
+  .boss .ex-name .foe-icon svg { width: 64px; height: 64px; }
   .boss .monster-name { font-size: 19px; }
   .monster.slain .foe-icon { opacity: .45; }
   .hp-row { position: relative; display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; }
@@ -469,26 +471,26 @@
   </div>
   <nav class="tabs">
     <button type="button" data-tab="dungeons">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V11a8 8 0 0 1 16 0v10M2 21h20M9 21v-9a3 3 0 0 1 6 0v9M12 10v11"/></svg>
+      <span class="tab-ico" data-ico="tabDungeons"></span>
       <span>Dungeons</span>
     </button>
     <button type="button" data-tab="quests">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h12a2 2 0 0 1 0 4h-2M7 4a2 2 0 0 0-2 2v12a2 2 0 0 1-2 2h11a3 3 0 0 0 3-3V6a2 2 0 0 1 2-2M9 9h5M9 13h5"/></svg>
+      <span class="tab-ico" data-ico="tabQuests"></span>
       <span>Quests</span>
     </button>
     <button type="button" data-tab="hero">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21v-9a7 7 0 0 1 14 0v9l-4-2v-5H9v5zM12 5v9M5 9 2 4M19 9l3-5"/></svg>
+      <span class="tab-ico" data-ico="tabHero"></span>
       <span>Hero</span>
     </button>
     <button type="button" data-tab="chronicle">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C10 4 6 4 3 5v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1zM12 6v14"/></svg>
+      <span class="tab-ico" data-ico="tabChronicle"></span>
       <span>Chronicle</span>
     </button>
   </nav>
 </div>
 
 <script>
-const APP_VERSION = "1.1";
+const APP_VERSION = "1.2";
 const STORAGE_KEY = "workoutRpg";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -604,16 +606,446 @@ const REPS_EXERCISES = ["Push-Ups", "Incline Push-Ups", "Decline Push-Ups", "Dip
 const TIME_OPTIONS = [10, 15, 20, 30, 40, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 420, 480, 600, 720, 900, 1200, 1500, 1800, 2400, 2700, 3600];
 const EFFORT_OPTIONS = ["RIR 0", "RIR 1", "RIR 2", "RIR 3", "RIR 4", "RPE 6", "RPE 7", "RPE 7.5", "RPE 8", "RPE 8.5", "RPE 9", "RPE 9.5", "RPE 10"];
 
+// ---------- Pixel art ----------
+// Every sprite is 16 x 16 pixels, placed by hand. "." is transparent, "K" the dark outline; other letters
+// come from the sprite's palette. Tab icons use the button's text colour, so they turn gold when selected.
+const PIXEL_PAL = {
+  K: "#0E0C0B",
+  w: "#E8DCC0",
+  e: "#E8C14A",
+  x: "#FFF4C8",
+  push: {
+    a: "#C8462B",
+    b: "#8A2A17",
+    c: "#EE7A52"
+  },
+  pull: {
+    a: "#8FA3B8",
+    b: "#56677C",
+    c: "#D2DDE8"
+  },
+  legs: {
+    a: "#6B8A3A",
+    b: "#3F5320",
+    c: "#A3C064",
+    s: "#7D756B",
+    t: "#4E4740",
+    u: "#A9A196"
+  },
+  core: {
+    a: "#A3241A",
+    b: "#5E0F09",
+    c: "#D2503C"
+  },
+  cardio: {
+    a: "#C9A04A",
+    b: "#7E5F22",
+    c: "#F0CF7E"
+  },
+  custom: {
+    a: "#5F5753",
+    b: "#38322F",
+    c: "#8F8580"
+  },
+  hero: {
+    s: "#9AA0A8",
+    t: "#5A6068",
+    u: "#D6DADF",
+    p: "#D2A07A",
+    q: "#9A6A4A",
+    r: "#8E1B12",
+    g: "#C9A04A",
+    h: "#6B4A2E",
+    m: "#3A2A20",
+    v: "#4B3F6B",
+    y: "#7A68A8"
+  },
+  gear: {
+    s: "#9AA0A8",
+    t: "#5A6068",
+    u: "#D6DADF",
+    h: "#8A5A34",
+    m: "#4E3220",
+    g: "#C9A04A",
+    o: "#F0CF7E",
+    r: "#A3241A",
+    j: "#EE7A52",
+    n: "#B07A4E"
+  },
+  tab: {
+    a: "currentColor",
+    b: "currentColor/.55"
+  }
+};
+const PIXEL_ART = {
+  brute: { pal: "push", rows: [
+    ".K............K.",
+    "KwK..........KwK",
+    "KwwK........KwwK",
+    ".KwwKKKKKKKKwwK.",
+    "..KKaaaaaaaaKK..",
+    "..KaccaaaaaaaK..",
+    ".KaaeeaaaaeeaaK.",
+    ".KaaKeaaaaeKaaK.",
+    ".KaaaaaaaaaaaaK.",
+    ".KbaaaKKKKaaabK.",
+    ".KbaaKwKKwKaabK.",
+    "KKbbaaKKKKaabbKK",
+    "KabbbaaaaaabbbaK",
+    "KaabbbbbbbbbbaaK",
+    "KaaaKbbbbbbKaaaK",
+    "KKKKKKKKKKKKKKKK"] },
+  wraith: { pal: "pull", rows: [
+    ".....KKKKKK.....",
+    "...KKccaaaaKK...",
+    "..KccaaaaaaaaK..",
+    ".KcaaKKKKKKaabK.",
+    ".KaaKKKKKKKKabK.",
+    "KcaKKeKKKKeKKabK",
+    "KaaKKxKKKKxKKabK",
+    "KaaKKKKKKKKKKabK",
+    "KaabKKKKKKKKbabK",
+    ".KaabKKKKKKbaaK.",
+    ".KaaabbbbbbaabK.",
+    ".KcaaaaaaaaaabK.",
+    ".KaaaaaaaaaaabK.",
+    "KaaKaabKaaKaabK.",
+    "KaK.KaK.KaK.KbK.",
+    ".K...K...K...K.."] },
+  golem: { pal: "legs", rows: [
+    "....KKKKKKKK....",
+    "...KuussssssK...",
+    "..KcussssssstK..",
+    "..KsseKsseKstK..",
+    "..KssKKssKKstK..",
+    "..KsssssssssstK.",
+    ".KKKsKKKKKKstKKK",
+    "KacKsssaassstKbK",
+    "KaaKssaeeasstKbK",
+    "KabKsssaassttKbK",
+    "KKKKsssssssttKKK",
+    "...KcssKKssstK..",
+    "...KssK..KsstK..",
+    "..KassK..KsabbK.",
+    "..KaabK..KaabbK.",
+    "..KKKKK..KKKKKK."] },
+  serpent: { pal: "core", rows: [
+    ".........KKKK...",
+    "........KccaaK..",
+    ".......KcaeaaaK.",
+    ".......KaaaaaaKK",
+    "........KKaabKwK",
+    "..........KabK.K",
+    "...KKKK...KabK..",
+    "..KccaaKKKaabK..",
+    ".KcaKKaaaaabK...",
+    ".KaK..KKKKKK....",
+    ".KaaKKKKKKKK....",
+    "..KaaccaaaaaKK..",
+    "...KKaaaaaaabbK.",
+    "..KccKKKKKKbbbK.",
+    ".KaaaaaaaabbbK..",
+    "..KKKKKKKKKKK..."] },
+  hound: { pal: "cardio", rows: [
+    ".K............K.",
+    "KcK..........KcK",
+    "KbaK........KabK",
+    "KbaaKKKKKKKKaabK",
+    ".KaaaaaaaaaaaaK.",
+    ".KcaaaaaaaaaacK.",
+    "KaaxeKaaaaKexaaK",
+    "KaaaKKaaaaKKaaaK",
+    ".KaaaaacccaaaaK.",
+    ".KbaaaccccaaabK.",
+    "..KbacccccccbK..",
+    "..KbacKKKKcabK..",
+    "...KbwKcKKwbK...",
+    "...KbbccccbbK...",
+    "....KbbbbbbK....",
+    ".....KKKKKK....."] },
+  shade: { pal: "custom", rows: [
+    "......KKKK......",
+    "....KKccaaKK....",
+    "...KcaaaaaaaK...",
+    "..KcaaaaaaaaaK..",
+    "..KaaxKaaxKaaK..",
+    ".KcaaeKaaeKaabK.",
+    ".KaaaaaaaaaaabK.",
+    ".KaaaKKKKKaaabK.",
+    ".KaaaaKKKaaaabK.",
+    "KcaaaaaaaaaaaabK",
+    "KaaaaaaaaaaaabbK",
+    "KaabaaaaaaaabbbK",
+    ".KabbaaaaaabbbK.",
+    ".KabKbbaabbKbK..",
+    "..KK.KbK.KbK.K..",
+    "......K...K....."] },
+  warden: { pal: "hero", rows: [
+    ".....KKKKKK.....",
+    "....KuussssK....",
+    "...KussssssstK..",
+    "...KsKKKKKKstK..",
+    "...KsKpeppeKtK..",
+    "...KsKppppKKtK..",
+    "...KsssKKssstK..",
+    "....KKsssstKK...",
+    "..KKrrKsstKrrKK.",
+    ".KgrrrrKKrrrrrK.",
+    "KgggKrrrrrrrrrK.",
+    "KgggKKrrrrrrrrrK",
+    "KguggKrrsKsrrrK.",
+    "KgggKKrrsKsrrrK.",
+    ".KgK.KrrrrrrrK..",
+    "..K..KKKKKKKKK.."] },
+  reaver: { pal: "hero", rows: [
+    "K............K..",
+    "KwK.........KwK.",
+    ".KwKKKKKKKKKwK..",
+    "..KhhhhhhhhhK...",
+    "..KhKKKKKKKhK...",
+    "..KKpeppepKKK...",
+    "..KKppppppKK.KK.",
+    "...KpqKKqpK.KuuK",
+    "...KKpppppK.KusK",
+    "..KhhKKKKKhhKtsK",
+    ".KhhhhhmhhhhKtK.",
+    "KphhhhmhhhhhhKK.",
+    "KppKhhmhhhhKhK..",
+    "KpK.KhhhhhhKpK..",
+    ".K..KmmKKmmK.K..",
+    "....KKK..KKK...."] },
+  hexknight: { pal: "hero", rows: [
+    "......KKKK......",
+    ".....KyvvvK.....",
+    "....KyvvvvvK....",
+    "...KyvvKKvvvK...",
+    "...KvvKKKKvvK...",
+    "...KvKeKKeKvK...",
+    "...KvKKKKKKvK...",
+    "...KvvKKKKvvK.Kx",
+    "..KvvvvKKvvvvKeK",
+    ".KvvsvvvvvvsvKgK",
+    "KvvssvvexvvssvKg",
+    "KvvssvvvvvvssvKg",
+    "KvvsvvyyvvvsvvKg",
+    ".KvvvyvvyvvvvK.g",
+    "..KvvvvvvvvvK..g",
+    "...KKKKKKKKKK..."] },
+  weapon: { pal: "gear", rows: [
+    "............KKK.",
+    "...........KuuK.",
+    "..........KusuK.",
+    ".........KusuK..",
+    "........KusuK...",
+    ".......KusuK....",
+    "......KusuK.....",
+    "..KK.KusuK......",
+    "..KgKusuK.......",
+    "...KgsuK........",
+    "...KKgK.........",
+    "..KmKKgK........",
+    ".KmK...KK.......",
+    "KgK.............",
+    "KK..............",
+    "................"] },
+  helm: { pal: "gear", rows: [
+    "................",
+    "................",
+    ".......KK.......",
+    "......KjrK......",
+    "......KrrK......",
+    "....KKKKKKKK....",
+    "...KuussssttK...",
+    "..KusssssssstK..",
+    "..KuKKKKKKKKtK..",
+    ".KusKKKKKKKKstK.",
+    ".KusssssssssstK.",
+    ".KussKssssKsstK.",
+    ".KgssKssssKssgK.",
+    "..KgssssssssgK..",
+    "...KKKKKKKKKK...",
+    "................"] },
+  chest: { pal: "gear", rows: [
+    "................",
+    ".KKK........KKK.",
+    "KuusKKKKKKKKsttK",
+    "KussKuuutttKsstK",
+    "KusssKssssKssstK",
+    ".KKssssssssssKK.",
+    "..KusssssssstK..",
+    "..KusssggssstK..",
+    "..KusssggssstK..",
+    "..KusssggssstK..",
+    "..KKKKKKKKKKKK..",
+    "..KggggggggggK..",
+    "..KusssssssstK..",
+    "...KusssssstK...",
+    "....KKKKKKKK....",
+    "................"] },
+  gloves: { pal: "gear", rows: [
+    "................",
+    "...KK.KK.KK.KK..",
+    "..KnhKnhKnhKhmK.",
+    "..KnhKnhKnhKhmK.",
+    "..KnhKnhKnhKhmK.",
+    "..KnhKnhKnhKhmK.",
+    ".KKnhhhhhhhhhmK.",
+    "KnKnhhhhhhhhhmK.",
+    "KnnKhhhhhhhhhmK.",
+    ".KnnKhhhhhhhhmK.",
+    "..KnhhhhhhhhmmK.",
+    "...KggggggggggK.",
+    "...KhhhhhhhhhmK.",
+    "...KhhhhhhhhhmK.",
+    "...KKKKKKKKKKKK.",
+    "................"] },
+  boots: { pal: "gear", rows: [
+    "................",
+    "....KKKKKKKK....",
+    "....KggggggoK...",
+    "....KnhhhhhmK...",
+    "....KnhhhhhmK...",
+    "....KnhhhhhmK...",
+    "....KnhhhhhmK...",
+    "....KnhhhhhmK...",
+    "....KnhhhhhhmK..",
+    "....KnhhhhhhhmKK",
+    "...KnhhhhhhhhhmK",
+    "...KnhhhhhhhhhmK",
+    "...KmmmmmmmmmmmK",
+    "...KKKKKKKKKKKKK",
+    "................",
+    "................"] },
+  amulet: { pal: "gear", rows: [
+    "..KK........KK..",
+    ".KgK........KgK.",
+    ".KoK........KgK.",
+    "..KgK......KgK..",
+    "..KoK......KgK..",
+    "...KgK....KgK...",
+    "...KoK....KgK...",
+    "....KgK..KgK....",
+    ".....KgKKgK.....",
+    "......KggK......",
+    ".....KgjrgK.....",
+    "....KgjjrrgK....",
+    "....KgjjrrgK....",
+    ".....KgjrgK.....",
+    "......KggK......",
+    ".......KK......."] },
+  ring: { pal: "gear", rows: [
+    "................",
+    "......KKKK......",
+    ".....KjjrrK.....",
+    "....KKjjrrKK....",
+    "...KoKKKKKKgK...",
+    "..KoK......KgK..",
+    ".KoK........KgK.",
+    ".KoK........KgK.",
+    ".KoK........KgK.",
+    ".KoK........KgK.",
+    "..KoK......KgK..",
+    "...KoKKKKKKgK...",
+    "....KKooggKK....",
+    "......KKKK......",
+    "................",
+    "................"] },
+  tabDungeons: { pal: "tab", rows: [
+    "................",
+    ".....KKKKKK.....",
+    "...KKaaaaaaKK...",
+    "..KaaaaaaaaaaK..",
+    ".KaaaKKKKKKaaaK.",
+    ".KaaKbbbbbbKaaK.",
+    "KaaKbbbbbbbbKaaK",
+    "KaaKbKbbbbKbKaaK",
+    "KaaKbKbbbbKbKaaK",
+    "KaaKbKbbbbKbKaaK",
+    "KaaKbKbbbbKbKaaK",
+    "KaaKbbbbbbbbKaaK",
+    "KaaaKKKKKKKKaaaK",
+    "KaaaaaaaaaaaaaaK",
+    "KKKKKKKKKKKKKKKK",
+    "................"] },
+  tabQuests: { pal: "tab", rows: [
+    "................",
+    ".KKKKKKKKKKKKKK.",
+    "KaaaaaaaaaaaaaaK",
+    "KbKKKKKKKKKKKKbK",
+    ".KaaaaaaaaaaaaK.",
+    ".KabbbbbbbbbbaK.",
+    ".KaaaaaaaaaaaaK.",
+    ".KabbbbbbbbbbaK.",
+    ".KaaaaaaaaaaaaK.",
+    ".KabbbbbbbbbbaK.",
+    ".KaaaaaaaaaaaaK.",
+    "KbKKKKKKKKKKKKbK",
+    "KaaaaaaaaaaaaaaK",
+    ".KKKKKKKKKKKKKK.",
+    "................",
+    "................"] },
+  tabHero: { pal: "tab", rows: [
+    "................",
+    ".KKKKKKKKKKKKKK.",
+    ".KaaaaabbaaaaaK.",
+    ".KaaaaabbaaaaaK.",
+    ".KaaaaabbaaaaaK.",
+    ".KabbbbbbbbbbaK.",
+    ".KaaaaabbaaaaaK.",
+    ".KaaaaabbaaaaaK.",
+    "..KaaaabbaaaaK..",
+    "..KaaaabbaaaaK..",
+    "...KaaabbaaaK...",
+    "....KaabbaaK....",
+    ".....KaaaaK.....",
+    "......KKKK......",
+    "................",
+    "................"] },
+  tabChronicle: { pal: "tab", rows: [
+    "................",
+    ".KKKKK....KKKKK.",
+    "KaaaaaKKKKaaaaaK",
+    "KabbbaaKKaabbbaK",
+    "KaaaaaaKKaaaaaaK",
+    "KabbbaaKKaabbbaK",
+    "KaaaaaaKKaaaaaaK",
+    "KabbbaaKKaabbbaK",
+    "KaaaaaaKKaaaaaaK",
+    "KabbaaaKKaaabbaK",
+    "KaaaaaaKKaaaaaaK",
+    "KKKKKaaKKaaKKKKK",
+    "....KKKKKKKK....",
+    "................",
+    "................",
+    "................"] }
+};
+const pixelCache = {};
+function pixelSvg(name) {
+  if (pixelCache[name]) return pixelCache[name];
+  const sprite = PIXEL_ART[name], colours = PIXEL_PAL[sprite.pal], paths = {};
+  sprite.rows.forEach((row, y) => {
+    for (let x = 0; x < row.length;) {
+      const ch = row[x];
+      let n = 1;
+      while (row[x + n] === ch) n++;
+      if (ch !== ".") paths[ch] = (paths[ch] || "") + `M${x} ${y}h${n}v1h-${n}z`;
+      x += n;
+    }
+  });
+  const fills = Object.entries(paths).map(([ch, d]) => {
+    const [colour, alpha] = String(colours[ch] || PIXEL_PAL[ch]).split("/");
+    return `<path fill="${colour}"${alpha ? ` fill-opacity="${alpha}"` : ""} d="${d}"/>`;
+  }).join("");
+  return (pixelCache[name] = `<svg class="px" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${fills}</svg>`);
+}
+
 // ---------- State and storage ----------
 // Everything that is loaded is cleaned first, so old or broken data can't stop the page loading.
 const artSvg = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`;
 const PORTRAIT_SVG = {
-  // Closed great helm over broad shoulders
-  warden: artSvg("M12 2c4 0 6 3 6 7v7l-3 2H9l-3-2V9c0-4 2-7 6-7zM8 9v2h3v5h2v-5h3V9zM2 23c0-3 2-5 5-5l2 2h6l2-2c3 0 5 2 5 5z"),
-  // Horned helm, bare face, an axe at the shoulder
-  reaver: artSvg("M3 2c0 3 2 5 5 5 1-1 2-2 4-2s3 1 4 2c2 0 3-1 4-3 1 4-1 6-3 7v4c0 3-2 5-5 5s-5-2-5-5v-4C4 10 3 7 3 2zM9 11v2h2v-2zM13 11v2h2v-2zM2 23c1-3 4-4 7-4l3 2 3-2c2 0 3 .5 4 1.500V14l-2-1 1-3c3 0 5 2 5 5s-2 4-4 4v4z"),
-  // Deep hood, two eyes, a blade held upright
-  hexblade: artSvg("M10 1c5 2 8 6 8 11l-2 5H4l-2-5c0-5 3-9 8-11zM10 6c-3 1-4 4-4 6l2 3h4l2-3c0-2-1-5-4-6zM7.500 10l2 1.500-2 .500zM12.500 10l-2 1.500 2 .500zM1 23c1-3 3-5 6-5h6c2 0 4 2 5 5zM20 1l1.500 3v11H23v2h-2v4h-2v-4h-2v-2h1.500V4z")
+  warden: pixelSvg("warden"),
+  reaver: pixelSvg("reaver"),
+  hexblade: pixelSvg("hexknight")
 };
 // The three looks a hero can have; only the portrait and title differ
 const ARCHETYPES = {
@@ -2451,21 +2883,14 @@ function toggleAuto() {
 }
 
 // ---------- Rendering ----------
-// Monster family art, drawn by hand on a 24 x 24 grid
-function monsterSvg(path) { return `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`; }
+// Monster family art: pixel sprites (see "Pixel art")
 const MONSTER_SVG = {
-  // Horned head sunk between heavy shoulders
-  Brute: monsterSvg("M2 2c0 4 2 6 6 6l2-2h4l2 2c4 0 6-2 6-6 2 4 1 8-3 9l4 4-2 7h-4l-1-4-2 3h-4l-2-3-1 4H3l-2-7 4-4C1 10 0 6 2 2zM8.5 10.5l1 2.5 2-.5zM15.5 10.5l-3 2 2 .5zM10 15.5h4l-1 1.5h-2z"),
-  // Hooded spirit with a tattered hem
-  Wraith: monsterSvg("M12 1c5 0 7 4 7 9l3 6-3-1v8l-3-3-2 3-2-3-2 3-2-3-3 3v-8l-3 1 3-6c0-5 2-9 7-9zM12 5c-3 0-4 2.5-4 5s2 4 4 4 4-1.5 4-4-1-5-4-5zM9.5 9l2 1.5-2 .5zM14.5 9l-2 1.5 2 .5z"),
-  // Stacked blocks of stone
-  Golem: monsterSvg("M8 1h8l1 5h5l1 9-4 1-1-5h-1v5l2 7h-6l-1-5-1 5H5l2-7v-5H6l-1 5-4-1 1-9h5zM9.5 3.5v2h2v-2zM12.5 3.5v2h2v-2zM12 8l-2 3 2 1-1 3 4-4-2-1 1-2z"),
-  // Raised head over coiled body
-  Serpent: monsterSvg("M13 1c4 0 7 2 7 5l3 1-3 1c-1 2-3 2-5 2-2 0-3 1-3 2s2 1 4 1c4 0 6 2 6 5s-4 5-10 5c-5 0-10-1-11-4 4 1 7 1 11 1 3 0 5-1 5-2s-2-1-4-1c-4 0-7-1-7-5 0-3 2-5 5-6-1-3 0-5 2-5zM15 4v2h2V4z"),
-  // Lean beast mid-run
-  Hound: monsterSvg("M1 6l5 1 1-5 3 5 3 2h5c2 0 3-2 4-5 2 3 1 7-1 8l1 5-3 6h-3l2-6-2-2-5 1-2 3 2 4H8l-4-5 3-4-3-1zM6 9.5v1.5h2z"),
-  // A smoke shape with two eyes
-  Shade: monsterSvg("M12 2c6 0 9 4 9 9 0 4-2 5-1 8l2 3c-3 0-5-1-6-3 0 2-2 3-4 4 1-2 0-3-1-3-2 0-3 2-6 2 2-2 2-3 1-5s-3-3-3-6c0-5 3-9 9-9zM7 9l4 2-3 1.5zM17 9l-4 2 3 1.5z")
+  Brute: pixelSvg("brute"),
+  Wraith: pixelSvg("wraith"),
+  Golem: pixelSvg("golem"),
+  Serpent: pixelSvg("serpent"),
+  Hound: pixelSvg("hound"),
+  Shade: pixelSvg("shade")
 };
 const familyArt = group => MONSTER_SVG[MONSTER_FAMILIES[group]];
 
@@ -2484,13 +2909,13 @@ function dungeonName(day) {
 }
 
 const SLOT_SVG = {
-  weapon: artSvg("M20 2h2v2L10 16l2 2-1.500 1.500-2-2L5 21l-2-2 3.500-3.500-2-2L6 12l2 2z"),
-  helm: artSvg("M12 3c5 0 8 4 8 9v8h-5v-7h-2v5h-2v-5H9v7H4v-8c0-5 3-9 8-9z"),
-  chest: artSvg("M4 3h5l3 3 3-3h5l2 6-4 2v10H6V11L2 9z"),
-  gloves: artSvg("M7 3h3v7h1V2h3v8h1V4h3v10l-2 4v4H9v-4l-5-6 2-2 3 3V9H7z"),
-  boots: artSvg("M7 2h8v11l5 3c2 1 2 3 2 5H7zM7 22h15v1H7z"),
-  amulet: artSvg("M4 2h2c0 6 3 9 6 9s6-3 6-9h2c0 6-3 10-6 11l3 4-5 6-5-6 3-4C7 12 4 8 4 2z"),
-  ring: artSvg("M9 2h6l2 3-2 2c3 1 5 4 5 7a8 8 0 0 1-16 0c0-3 2-6 5-7L7 5zM12 9a5 5 0 1 0 0 10 5 5 0 0 0 0-10z")
+  weapon: pixelSvg("weapon"),
+  helm: pixelSvg("helm"),
+  chest: pixelSvg("chest"),
+  gloves: pixelSvg("gloves"),
+  boots: pixelSvg("boots"),
+  amulet: pixelSvg("amulet"),
+  ring: pixelSvg("ring")
 };
 const CHEST_BACK_SVG = artSvg("M12 1l9 11-9 11-9-11zM12 6l-5 6 5 6 5-6zM12 9l2.500 3-2.500 3-2.500-3z");
 
@@ -3204,6 +3629,7 @@ function setTab(name) {
 }
 
 // ---------- Start-up ----------
+for (const t of document.querySelectorAll(".tab-ico")) t.outerHTML = pixelSvg(t.dataset.ico);
 for (const b of document.querySelectorAll("nav.tabs button")) b.addEventListener("click", () => setTab(b.dataset.tab));
 document.querySelector("footer").textContent = "Workout RPG - Version " + APP_VERSION;
 el("newDayName").addEventListener("keydown", e => { if (e.key === "Enter") addDay(); });
