@@ -219,3 +219,17 @@ test('cards and picker fit a 320px screen with 44px tap targets', async () => {
   assert.deepEqual(errors, []);
   await browser.close();
 });
+
+test('a dungeon card previews its workout: each foe shows the exercise and its target, even when the card is collapsed', async () => {
+  const plan = [{ name: 'Mix', collapsed: true, exercises: [
+    { name: 'Bench Press', sets: 4, repMin: 6, repMax: 8 }, { name: 'Plank', type: 'time', sets: 3, timeMin: 30, timeMax: 60 }, { name: 'My Lift' }] }];
+  const { browser, page, errors } = await openApp({ state: { plan }, viewport: { width: 320, height: 700 } });
+  const rows = await page.$$eval('.foe-preview li', a => a.map(x => [x.querySelector('.foe-ex').textContent, x.querySelector('.foe-target').textContent]));
+  const expected = await page.evaluate(() => state.plan[0].exercises.map(e => [e.name, e.sets + ' \u00d7 ' + targetText(e)]));
+  assert.deepEqual(rows, expected);
+  assert.equal(rows[0][1], '4 \u00d7 6\u20138');
+  assert.equal(await page.locator('.foe-preview .foe-icon svg').count(), 3);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(errors, []);
+  await browser.close();
+});

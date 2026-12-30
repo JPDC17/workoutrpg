@@ -131,6 +131,11 @@
   .foes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; color: var(--muted); }
   .light-badge { border: 1px solid var(--gold); border-radius: 999px; padding: 0 10px; color: var(--gold); font-size: 13px; }
   .foe-icons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .foe-preview { flex-direction: column; flex-wrap: nowrap; list-style: none; margin: 0 0 10px; padding: 0; }
+  .foe-preview li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .foe-preview .foe-icon { flex: 0 0 40px; }
+  .foe-ex { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .foe-target { flex: 0 0 auto; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
   .foe-icon {
     width: 40px; height: 40px; display: grid; place-items: center; border-radius: 6px;
     border: 1px solid var(--g); background: rgba(232, 220, 192, .1); color: var(--g);
@@ -490,7 +495,7 @@
 </div>
 
 <script>
-const APP_VERSION = "1.2";
+const APP_VERSION = "1.3";
 const STORAGE_KEY = "workoutRpg";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -3544,9 +3549,11 @@ function splitLabel(n) {
 }
 
 function renderDungeonCard(day, i) {
+  // A preview of the workout: each foe's art, exercise and target, so a day can be read without entering it
   const icons = day.exercises.map(e => {
     const g = groupOf(e.category);
-    return `<span class="foe-icon g-${g}" data-group="${g}" title="${esc(e.name)}" role="img" aria-label="${esc(e.name)}">${familyArt(g)}</span>`;
+    return `<li><span class="foe-icon g-${g}" data-group="${g}" aria-hidden="true">${familyArt(g)}</span>` +
+      `<span class="foe-ex">${esc(e.name)}</span><span class="foe-target">${e.sets} \u00d7 ${targetText(e)}</span></li>`;
   }).join("");
   const manage = day.collapsed ? "" : `
         <button type="button" class="btn wide" onclick="openLibrary('add', ${i})">+ Add monster</button>
@@ -3564,7 +3571,7 @@ function renderDungeonCard(day, i) {
         </button>
       </div>
       <p class="foes"><span>${day.exercises.length === 1 ? "1 foe" : day.exercises.length + " foes"}</span>${day.light ? '<span class="light-badge">Light day</span>' : ""}</p>
-      ${icons ? `<div class="foe-icons">${icons}</div>` : ""}
+      ${icons ? `<ul class="foe-icons foe-preview" aria-label="Workout">${icons}</ul>` : ""}
       ${omenHtml(day)}
       <div class="day-actions">
         <button type="button" class="btn primary wide" onclick="openRun(${i})">Enter dungeon</button>${manage}
