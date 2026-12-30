@@ -64,6 +64,36 @@
   nav.tabs svg { width: 32px; height: 32px; }
   /* Pixel art: drawn on a 16 x 16 grid, shown at 2x, 3x or 4x so every pixel stays square */
   svg.px { image-rendering: pixelated; }
+  /* Living pixel art: two idle frames swap about every half second; effects are short and never block a tap */
+  svg.px .fb, svg.px .fx { opacity: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    svg.px.idle > .fa { animation: idleA 1.04s step-end infinite; }
+    svg.px.idle > .fb { animation: idleB 1.04s step-end infinite; }
+    .monster.slain svg.px.idle > .fa, .monster.slain svg.px.idle > .fb { animation: none; }
+    .hit .foe-icon svg.px > .fx-flash { animation: show .07s step-end; }
+    .hit .foe-icon svg.px { animation: jolt .15s step-end; }
+    .monster.fx-slay .foe-icon svg.px.idle > .fa, .monster.fx-slay .foe-icon svg.px.idle > .fb { animation: hide .36s step-end; }
+    .fx-slay .foe-icon svg.px > .fx-flash { animation: show .09s step-end; }
+    .fx-slay .foe-icon svg.px > .fx-c1 { animation: show .09s step-end .09s; }
+    .fx-slay .foe-icon svg.px > .fx-c2 { animation: show .09s step-end .18s; }
+    .fx-slay .foe-icon svg.px > .fx-c3 { animation: show .09s step-end .27s; }
+    .monster.slain.fx-slay .foe-icon { opacity: 1; }
+    .loot-chest:not(.opened) svg { animation: rattle .6s step-end; }
+    .loot-chest:not(.opened) .cc { animation: show .6s step-end; }
+    .loot-chest:not(.opened) .co1 { animation: hide .6s step-end, idleA .52s step-end .6s infinite; }
+    .loot-chest:not(.opened) .co2 { animation: idleB .52s step-end .6s infinite; }
+    .loot-chest.opened .co1 { animation: idleA .52s step-end infinite; }
+    .loot-chest.opened .co2 { animation: idleB .52s step-end infinite; }
+  }
+  .loot-chest .cc, .loot-chest .co2 { opacity: 0; }
+  @keyframes idleA { 0% { opacity: 1; } 50% { opacity: 0; } }
+  @keyframes idleB { 0% { opacity: 0; } 50% { opacity: 1; } }
+  @keyframes show { 0% { opacity: 1; } }
+  @keyframes hide { 0% { opacity: 0; } }
+  @keyframes jolt { 0% { transform: translateX(3px); } 50% { transform: translateX(-3px); } }
+  @keyframes rattle { 0%, 33%, 66% { transform: translateX(-4px); } 16%, 50%, 83% { transform: translateX(4px); } }
+  .loot-chest { display: block; margin: 0 auto 10px; padding: 4px; background: none; border: 0; }
+  .loot-chest svg { display: block; width: 96px; height: 96px; }
   svg.px path { stroke: none; }
   /* Recovery bar: one row above the tabs. The fill drains as the rest runs out. */
   #recovery { position: relative; background: var(--card); border-top: 1px solid var(--line); }
@@ -526,7 +556,7 @@
 </div>
 
 <script>
-const APP_VERSION = "1.4";
+const APP_VERSION = "1.5";
 const STORAGE_KEY = "workoutRpg";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -646,6 +676,7 @@ const EFFORT_OPTIONS = ["RIR 0", "RIR 1", "RIR 2", "RIR 3", "RIR 4", "RPE 6", "R
 // Every sprite is 16 x 16 pixels, placed by hand. "." is transparent, "K" the dark outline; other letters
 // come from the sprite's palette. Tab icons use the button's text colour, so they turn gold when selected.
 const PIXEL_PAL = {
+  X: "#FFF4C8",
   K: "#0E0C0B",
   w: "#E8DCC0",
   e: "#E8C14A",
@@ -696,6 +727,7 @@ const PIXEL_PAL = {
     v: "#4B3F6B",
     y: "#7A68A8"
   },
+  chest: { h: "#8A5A34", m: "#4E3220", s: "#9AA0A8", g: "#C9A04A", o: "#F0CF7E", W: "#FFF4C8" },
   gear: {
     s: "#9AA0A8",
     t: "#5A6068",
@@ -1056,32 +1088,122 @@ const PIXEL_ART = {
     "................"] }
 };
 const pixelCache = {};
-function pixelSvg(name) {
-  if (pixelCache[name]) return pixelCache[name];
-  const sprite = PIXEL_ART[name], colours = PIXEL_PAL[sprite.pal], paths = {};
-  sprite.rows.forEach((row, y) => {
+// Paths for one 16 x 16 frame, one per colour. colourOf(x, y, ch) may override a pixel's colour.
+function pixelPaths(rows, colours, colourOf) {
+  const paths = {};
+  rows.forEach((row, y) => {
     for (let x = 0; x < row.length;) {
       const ch = row[x];
       let n = 1;
-      while (row[x + n] === ch) n++;
-      if (ch !== ".") paths[ch] = (paths[ch] || "") + `M${x} ${y}h${n}v1h-${n}z`;
+      const colour = ch === "." ? null : (colourOf && colourOf(x, y, ch)) || colours[ch] || PIXEL_PAL[ch];
+      while (row[x + n] === ch && (!colourOf || ((colourOf(x + n, y, ch) || colours[ch] || PIXEL_PAL[ch]) === colour))) n++;
+      if (colour) paths[colour] = (paths[colour] || "") + `M${x} ${y}h${n}v1h-${n}z`;
       x += n;
     }
   });
-  const fills = Object.entries(paths).map(([ch, d]) => {
-    const [colour, alpha] = String(colours[ch] || PIXEL_PAL[ch]).split("/");
+  return Object.entries(paths).map(([key, d]) => {
+    const [colour, alpha] = key.split("/");
     return `<path fill="${colour}"${alpha ? ` fill-opacity="${alpha}"` : ""} d="${d}"/>`;
   }).join("");
-  return (pixelCache[name] = `<svg class="px" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${fills}</svg>`);
+}
+const pxSvg = (cls, body) => `<svg class="px${cls}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
+
+// A still sprite
+function pixelSvg(name) {
+  if (pixelCache[name]) return pixelCache[name];
+  const sprite = PIXEL_ART[name];
+  return (pixelCache[name] = pxSvg("", pixelPaths(sprite.rows, PIXEL_PAL[sprite.pal])));
+}
+
+// ---- Living pixel art ----
+// The idle loop's second frame is made from the drawn sprite: everything above `split` drops a pixel (a breath),
+// some colours swap (eyes flicker, a tongue flicks) and some rows sway a pixel to the right (hems)
+const PIXEL_IDLE = {
+  brute: { split: 8, swap: { e: "x" } },
+  wraith: { split: 9, swap: { e: "x", x: "e" }, sway: [13, 15] },
+  golem: { split: 5, swap: { e: "x" } },
+  serpent: { split: 9, swap: { w: "." } },
+  hound: { split: 4, swap: { e: "x", x: "e" } },
+  shade: { split: 6, swap: { e: "x", x: "e" }, sway: [13, 15] },
+  warden: { split: 7 },
+  reaver: { split: 8 },
+  hexknight: { split: 7, swap: { e: "x", x: "e" } }
+};
+function idleRows(name) {
+  const { split, swap = {}, sway } = PIXEL_IDLE[name];
+  const rows = PIXEL_ART[name].rows.slice();
+  rows.splice(split, 1);
+  rows.unshift(".".repeat(16));
+  return rows.map((row, y) => {
+    const out = [...row].map(c => swap[c] || c).join("");
+    return sway && y >= sway[0] && y <= sway[1] ? "." + out.slice(0, 15) : out;
+  });
+}
+// Crumble frames for a slain monster: an ordered dither eats the pale silhouette away in 3 steps
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+const silhouette = rows => rows.map(row => row.replace(/[^.]/g, "X"));
+const crumble = (rows, step) => silhouette(rows).map((row, y) => [...row].map((c, x) => c !== "." && BAYER[y % 4][x % 4] >= step * 4 ? c : ".").join(""));
+
+// An animated sprite: two idle frames, plus the hit flash and the crumble when `fx` is set.
+// colourOf recolours pixels (worn gear); `key` names that recolouring for the cache.
+function livingSvg(name, { fx = false, colourOf = null, key = "" } = {}) {
+  const id = name + "|" + fx + "|" + key;
+  if (pixelCache[id]) return pixelCache[id];
+  const sprite = PIXEL_ART[name], colours = PIXEL_PAL[sprite.pal];
+  let body = `<g class="fa">${pixelPaths(sprite.rows, colours, colourOf)}</g><g class="fb">${pixelPaths(idleRows(name), colours, colourOf)}</g>`;
+  if (fx) body += `<g class="fx fx-flash">${pixelPaths(silhouette(sprite.rows), colours)}</g>` +
+    [1, 2, 3].map(k => `<g class="fx fx-c${k}">${pixelPaths(crumble(sprite.rows, k), colours)}</g>`).join("");
+  return (pixelCache[id] = pxSvg(" idle", body));
+}
+
+// Worn gear: the helm, chest and weapon pixels of each hero take on the equipped item's rarity colour.
+// The helm and weapon use the light half of the ramp, the chest the deeper half, so the two stay apart.
+const GEAR_REGION = {
+  warden: (x, y, c) => y <= 7 && "stu".includes(c) ? "helm" : y >= 8 && c === "r" ? "chest" : y >= 8 && x <= 4 && "gu".includes(c) ? "weapon" : null,
+  reaver: (x, y, c) => y <= 4 && c === "h" ? "helm" : y >= 9 && x <= 11 && "hm".includes(c) ? "chest" : x >= 12 && "stu".includes(c) ? "weapon" : null,
+  hexknight: (x, y, c) => y <= 8 && "vy".includes(c) ? "helm" : y >= 9 && x <= 13 && "vys".includes(c) ? "chest" : x >= 14 && "gx".includes(c) ? "weapon" : null
+};
+const GEAR_TONE = { u: 0, y: 0, x: 0, s: 1, v: 1, g: 1, r: 1, h: 1, t: 2, m: 2 };
+const GEAR_RAMP = {
+  magic: ["#A9BFF2", "#6E8FE0", "#3E5BA8", "#283B70"],
+  rare: ["#F6DC86", "#E8C14A", "#A8842A", "#6E561C"],
+  legendary: ["#F5A866", "#E8742A", "#A8481A", "#6C2E10"]
+};
+// worn: { helm, chest, weapon } -> rarity, or missing
+function heroSvg(sprite, worn) {
+  const key = ["helm", "chest", "weapon"].map(slot => worn[slot] || "").join(",");
+  const region = GEAR_REGION[sprite];
+  const colourOf = (x, y, ch) => {
+    const slot = region(x, y, ch), rarity = slot && worn[slot];
+    return rarity && GEAR_RAMP[rarity] ? GEAR_RAMP[rarity][GEAR_TONE[ch] + (slot === "chest" ? 1 : 0)] : null;
+  };
+  return livingSvg(sprite, { colourOf, key });
+}
+
+// The loot chest on the results screen: closed (it rattles), then open with rays in the best item's colour
+const CHEST_ROWS = {
+  closed: ["................", "................", "................", "...KKKKKKKKKK...", "..KhhhhhhhhhhK..", ".KhhhhhhhhhhhhK.",
+    ".KssssssssssssK.", ".KhhhhhKKhhhhhK.", ".KKKKKKggKKKKKK.", ".KhhhhKgoKhhhhK.", ".KhhhhhKKhhhhhK.", ".KssssssssssssK.",
+    ".KhhhhhhhhhhhhK.", ".KmmmmmmmmmmmmK.", ".KKKKKKKKKKKKKK.", "................"],
+  open: ["................", "..KKKKKKKKKKKK..", ".KhhhhhhhhhhhhK.", ".KmmmmmmmmmmmmK.", "..KKKKKKKKKKKK..", "...z...zz...z...",
+    ".z...zzZZzz...z.", ".KKKzZWWWWZzKKK.", ".KZZZZZZZZZZZZK.", ".KhhhhKggKhhhhK.", ".KhhhhhKKhhhhhK.", ".KssssssssssssK.",
+    ".KhhhhhhhhhhhhK.", ".KmmmmmmmmmmmmK.", ".KKKKKKKKKKKKKK.", "................"]
+};
+CHEST_ROWS.open2 = CHEST_ROWS.open.map((row, y) => y === 5 ? ".z...z.zz.z...z." : y === 6 ? "...zz.zZZz.zz..." : row);
+const CHEST_GLOW = { common: ["#E8DCC0", "#A89C86"], magic: ["#A9BFF2", "#6E8FE0"], rare: ["#F6DC86", "#E8C14A"], legendary: ["#F5A866", "#E8742A"] };
+function chestSvg(rarity) {
+  const colours = { ...PIXEL_PAL.chest, z: CHEST_GLOW[rarity][0], Z: CHEST_GLOW[rarity][1] };
+  return pxSvg(" chest-px", `<g class="cc">${pixelPaths(CHEST_ROWS.closed, colours)}</g>` +
+    `<g class="co1">${pixelPaths(CHEST_ROWS.open, colours)}</g><g class="co2">${pixelPaths(CHEST_ROWS.open2, colours)}</g>`);
 }
 
 // ---------- State and storage ----------
 // Everything that is loaded is cleaned first, so old or broken data can't stop the page loading.
 const artSvg = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`;
 const PORTRAIT_SVG = {
-  warden: pixelSvg("warden"),
-  reaver: pixelSvg("reaver"),
-  hexblade: pixelSvg("hexknight")
+  warden: livingSvg("warden"),
+  reaver: livingSvg("reaver"),
+  hexblade: livingSvg("hexknight")
 };
 // The three looks a hero can have; only the portrait and title differ
 const ARCHETYPES = {
@@ -2946,6 +3068,7 @@ const MONSTER_SVG = {
   Shade: pixelSvg("shade")
 };
 const familyArt = group => MONSTER_SVG[MONSTER_FAMILIES[group]];
+const FAMILY_SPRITE = { Brute: "brute", Wraith: "wraith", Golem: "golem", Serpent: "serpent", Hound: "hound", Shade: "shade" };
 
 // Dungeon names are picked from the day's id, so a day keeps its name
 const DUNGEON_ADJECTIVES = ["Ashen", "Sunken", "Hollow", "Forsaken", "Silent", "Bleeding", "Frozen", "Charred", "Buried",
@@ -3401,7 +3524,13 @@ function renderLoot(r) {
       <ul class="salvaged">${salvaged.map(i => `<li class="r-${i.rarity}">${esc(i.name)}</li>`).join("")}</ul>
       <strong>+${fmtNum(goldGained)} gold</strong>
     </div>` : "";
+  const best = kept.reduce((top, i) => RARITIES.indexOf(i.rarity) > RARITIES.indexOf(top) ? i.rarity : top, "common");
+  // The chest rattles and opens once; after that (or when every card is up) it stays open
+  const opened = r.chestSeen || kept.every(i => r.flipped.has(i.id));
+  r.chestSeen = true;
+  const chest = kept.length ? `<button type="button" class="loot-chest r-${best}${opened ? " opened" : ""}" onclick="openChest(this)" aria-label="Open the chest: reveal all loot">${chestSvg(best)}</button>` : "";
   return `<h3>Loot</h3>
+    ${chest}
     ${kept.length ? `<div class="loot-cards">${cards}</div>` : ""}
     ${kept.some(i => !r.flipped.has(i.id)) ? '<button type="button" class="btn" id="flipAll" onclick="flipAllLoot()">Flip all</button>' : ""}
     ${over}`;
@@ -3417,11 +3546,27 @@ function flipLoot(card) {
   if (el("flipAll") && results.loot.kept.every(i => results.flipped.has(i.id))) el("flipAll").hidden = true;
 }
 
+function openChest(button) {
+  button.classList.add("opened");
+  flipAllLoot();
+}
+
 function flipAllLoot() {
   document.querySelectorAll("#loot .loot-card").forEach(flipLoot);
 }
 
 // Hero screen
+const HERO_SPRITE = { warden: "warden", reaver: "reaver", hexblade: "hexknight" };
+// The portrait, moving, in the colours of the worn helm, chest and weapon
+function heroPortrait(archetype) {
+  const worn = {};
+  for (const slot of ["helm", "chest", "weapon"]) {
+    const item = state.inventory.find(i => i.id === state.equipped[slot]);
+    if (item) worn[slot] = item.rarity;
+  }
+  return heroSvg(HERO_SPRITE[archetype], worn);
+}
+
 function renderHero() {
   const p = computeProgress(state);
   const hero = state.hero || { name: "Hero", archetype: "warden" };
@@ -3450,7 +3595,7 @@ function renderHero() {
   el("heroSheet").innerHTML = `
     <div class="card">
       <div class="portrait-row">
-        <div class="portrait">${ARCHETYPES[hero.archetype].svg}</div>
+        <div class="portrait">${heroPortrait(hero.archetype)}</div>
         <div>
           <strong class="hero-name">${esc(hero.name)}</strong>
           <div class="muted">${ARCHETYPES[hero.archetype].title} &middot; Level ${p.level}</div>
@@ -3565,7 +3710,7 @@ function renderMonster(day, i, ex, k) {
       <div class="ex-head">
         <button type="button" class="handle" onpointerdown="dragStart(event,'ex',${i},${k})" aria-label="Drag to reorder ${esc(ex.name)}">${GRIP_SVG}</button>
         <button type="button" class="ex-title" onclick="toggleCard(exIdOf(this))" aria-expanded="${isOpen}">
-          <span class="ex-name"><span class="foe-icon g-${g}">${MONSTER_SVG[who.family]}</span><span class="foe-names"><span class="monster-name">${esc(who.name)}</span><strong>${esc(ex.name)}</strong></span></span>
+          <span class="ex-name"><span class="foe-icon g-${g}">${livingSvg(FAMILY_SPRITE[who.family], { fx: true })}</span><span class="foe-names"><span class="monster-name">${esc(who.name)}</span><strong>${esc(ex.name)}</strong></span></span>
           <span class="ex-meta">${esc(ex.category)} &middot; ${target}${done ? ` &middot; ${done}/${rows.length} sets` : ""} <span class="ex-pr">${m.crits.some(Boolean) ? PR_TAG : ""}</span></span>
           <span class="ex-last">${last ? "Last: " + esc(formatSets(last.sets)) : "No history yet"}${hint ? ` <span class="hint-tag">&middot;&nbsp;${hintTag}</span>` : ""}</span>
         </button>
@@ -3615,7 +3760,7 @@ function hitEffects(exId, before, after, volume, crit) {
   setTimeout(() => float.remove(), 450); // in case the animation never runs
   card.querySelector(".hp-row").append(float);
 
-  const effects = [crit && "shake", after.slain && !before.slain && "fx-slay"].filter(Boolean);
+  const effects = ["hit", crit && "shake", after.slain && !before.slain && "fx-slay"].filter(Boolean);
   if (effects.length) {
     card.classList.add(...effects);
     // Taken off again, or they would replay when the tab is shown again
