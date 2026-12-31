@@ -89,3 +89,11 @@ Decisions made during the build and small follow-ups left for later. The spec an
 - Task 2: minor (deferred): card fold lists this week's picks while last week's run is still open.
 - Final: minor (deferred): tests/splits-ui.test.js:243-249 comment contradicts assertion; add an assert that removed is empty after add-back.
 - Final: minor (deferred): Reroll and a new week discard hand edits on split days (by design, S7); reroll toast shows ~1 s.
+
+## Later versions (built without a plan; each drafted or described to the user and approved first)
+
+- 1.2: approved 16 x 16 pixel art for monsters, heroes, gear and tabs (`PIXEL_ART`, `pixelSvg`). `html` scroll-padding keeps scrolled-to cards clear of the fixed bottom bars.
+- 1.3: dungeon cards preview their workout (each foe's art, exercise and sets x target).
+- 1.4: time targets read "10–12 min"; estimated workout length (`estimateMinutes`: 4 s a rep, 60 s setup per exercise, last-used rest between sets, nearest 5 min); weekly pips on the hero card that show the existing weekly dungeon bounty (target plus one bonus pip) instead of adding a second reward; Chronicle progress chart (heaviest set per session, last 12, main lifts first, table view); tap a preview row for last session's sets.
+- 1.5: living pixel art (two-frame idle built by `PIXEL_IDLE`, hit flash, dither crumble on slay, loot chest in the best item's colour) and visible gear (`heroSvg` recolours helm, chest, weapon by rarity). CSS step animations only, all off under prefers-reduced-motion. The dungeon list stays still.
+- Deferred: bigger boss sprites (offered, not yet drafted).
