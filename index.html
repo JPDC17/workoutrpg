@@ -1,0 +1,4094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Workout RPG</title>
+<meta name="theme-color" content="#0E0C0B">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Loaded without blocking the page: the app must open quickly and work offline. -->
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0E0C0B; --card: #1B1816; --blood: #8E1B12; --ember: #C8462B; --gold: #C9A04A; --text: #E8DCC0;
+    --muted: #A89E88; --line: rgba(201, 160, 74, .35);
+    --common: #B8AE9A; --magic: #6E8FE0; --rare: #E8C14A; --legendary: #E8742A;
+    --push: #C8462B; --pull: #A9B8C9; --legs: #7C9153; --core: #8E1B12; --cardio: #C9A04A;
+    --head: "Cinzel", Georgia, serif;
+    --body: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --tabs-h: 60px;
+    --bar-h: 45px; /* the recovery bar */
+    --bottom-h: calc(var(--tabs-h) + var(--bar-h));
+  }
+  /* Each campaign act tints the frames and the top of the vignette, using palette colours */
+  body[data-act="1"] { --line: rgba(201, 160, 74, .35); --wash: rgba(201, 160, 74, .06); }
+  body[data-act="2"] { --line: rgba(169, 184, 201, .4); --wash: rgba(169, 184, 201, .11); }
+  body[data-act="3"] { --line: rgba(200, 70, 43, .55); --wash: rgba(200, 70, 43, .14); }
+  body[data-act="4"] { --line: rgba(124, 145, 83, .55); --wash: rgba(124, 145, 83, .14); }
+  body[data-act="5"] { --line: rgba(142, 27, 18, .9); --wash: rgba(142, 27, 18, .32); }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { background: var(--bg); -webkit-text-size-adjust: 100%; scroll-padding-bottom: calc(var(--bottom-h) + 8px); }
+  body { margin: 0; min-height: 100vh; color: var(--text); font: 16px/1.45 var(--body); }
+  /* Stone background: grain gradient plus a vignette */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(ellipse at 50% 35%, transparent 45%, rgba(0, 0, 0, .7) 100%),
+      radial-gradient(ellipse at 50% 0, var(--wash, transparent), transparent 65%),
+      repeating-linear-gradient(115deg, rgba(232, 220, 192, .015) 0 2px, transparent 2px 7px),
+      linear-gradient(180deg, #17130F, var(--bg) 60%);
+  }
+  h1, h2, h3 { font-family: var(--head); color: var(--gold); margin: 0 0 8px; letter-spacing: .04em; }
+  h2 { font-size: 22px; }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  main { max-width: 480px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 12px 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-wrap: anywhere; }
+  .muted { color: var(--muted); margin: 0; }
+  footer {
+    text-align: center; color: var(--muted); font-size: 13px;
+    padding: 8px 12px calc(var(--bottom-h) + 24px + env(safe-area-inset-bottom));
+  }
+  .bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; }
+  nav.tabs {
+    display: flex; background: var(--card); border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav.tabs button {
+    flex: 1; min-width: 0; height: var(--tabs-h); background: none; border: 0; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px;
+  }
+  nav.tabs button[aria-current="page"] { color: var(--gold); box-shadow: inset 0 2px 0 var(--ember); }
+  nav.tabs svg { width: 32px; height: 32px; }
+  /* Pixel art: drawn on a 16 x 16 grid, shown at 2x, 3x or 4x so every pixel stays square */
+  svg.px { image-rendering: pixelated; }
+  svg.px path { stroke: none; }
+  /* Recovery bar: one row above the tabs. The fill drains as the rest runs out. */
+  #recovery { position: relative; background: var(--card); border-top: 1px solid var(--line); }
+  #recovery.done { background: var(--ember); color: var(--bg); }
+  #recoveryFill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--blood); transition: width .25s linear; }
+  .recovery-row { position: relative; display: flex; max-width: 480px; margin: 0 auto; }
+  .recovery-row button {
+    flex: 1 1 0; min-width: 0; height: 44px; padding: 0; background: none; border: 0; font-weight: 600; font-size: 15px;
+  }
+  .recovery-row button[aria-pressed="true"] { color: var(--gold); box-shadow: inset 0 -3px 0 var(--gold); }
+  #recovery.done button { color: var(--bg); box-shadow: none; }
+  #recovery.done button[aria-pressed="true"] { box-shadow: inset 0 -3px 0 var(--bg); }
+  .recovery-row #pauseBtn { flex: 0 0 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+  #timerDisplay { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #pauseBtn svg { width: 12px; height: 12px; margin-top: 3px; fill: currentColor; }
+
+  /* One second banner: never takes focus or blocks a tap */
+  #toast {
+    position: fixed; left: 50%; bottom: calc(var(--bottom-h) + 12px + env(safe-area-inset-bottom)); z-index: 30;
+    transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px);
+    background: var(--blood); border: 1px solid var(--gold); border-radius: 8px; padding: 8px 14px;
+    font-weight: 600; text-align: center; pointer-events: none;
+    visibility: hidden; opacity: 0; transition: opacity .15s, visibility .15s;
+  }
+  /* Only fade visibility on the way out, so the banner is there on the very first frame */
+  #toast.show { visibility: visible; opacity: 1; transition: opacity .15s; }
+
+  /* Buttons and fields */
+  .btn {
+    min-height: 44px; min-width: 44px; padding: 8px 14px; border-radius: 8px; font-weight: 600;
+    background: transparent; border: 1px solid var(--line);
+  }
+  .btn.primary { background: var(--blood); border-color: var(--gold); }
+  .btn.danger { border-color: var(--ember); }
+  input {
+    font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+    min-height: 44px; min-width: 0; padding: 8px 12px;
+  }
+  input::placeholder { color: var(--muted); }
+
+  /* First run */
+  body.first-run main > section:not(#firstRun), body.first-run .bottom { display: none !important; }
+  #firstRun { display: flex; flex-direction: column; gap: 12px; text-align: center; }
+  #firstRun h2 { margin: 0; }
+  .archetypes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .archetypes .btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 2px; background: var(--card); }
+  .archetypes svg { width: 64px; height: 64px; }
+  #firstRun [aria-pressed="true"] { border-color: var(--gold); background: rgba(201, 160, 74, .18); color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+  #firstRun .card p { margin: 0 0 8px; }
+
+  /* Dungeon cards */
+  #days .card { margin-bottom: 12px; padding: 10px 12px 12px; }
+  .day-head { display: flex; align-items: center; gap: 4px; }
+  .handle {
+    flex: 0 0 44px; height: 44px; padding: 0; background: none; border: 0; color: var(--muted);
+    display: grid; place-items: center; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .handle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .day-title {
+    flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; text-align: left;
+    background: none; border: 0; padding: 4px 0;
+  }
+  .dungeon-name { font: 700 20px/1.2 var(--head); color: var(--gold); letter-spacing: .04em; }
+  .day-label { color: var(--text); }
+  .foes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; color: var(--muted); }
+  .light-badge { border: 1px solid var(--gold); border-radius: 999px; padding: 0 10px; color: var(--gold); font-size: 13px; }
+  .foe-icons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .foe-preview { flex-direction: column; flex-wrap: nowrap; list-style: none; margin: 0 0 10px; padding: 0; }
+  .foe-preview li { min-width: 0; }
+  .foe-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 2px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+  .foe-row[aria-expanded="true"] .foe-ex { color: var(--gold); }
+  .foe-last { margin: 0 0 6px 50px; color: var(--muted); font-size: 14px; }
+  .foe-time { color: var(--muted); }
+  .foe-time::before { content: "\00b7"; margin-right: 8px; }
+  .foe-preview .foe-icon { flex: 0 0 40px; }
+  .foe-ex { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .foe-target { flex: 0 0 auto; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .foe-icon {
+    width: 40px; height: 40px; display: grid; place-items: center; border-radius: 6px;
+    border: 1px solid var(--g); background: rgba(232, 220, 192, .1); color: var(--g);
+  }
+  .foe-icon svg { width: 32px; height: 32px; }
+  .foe-icon.g-core { border-color: var(--ember); }
+  .g-push { --g: var(--push); }
+  .g-pull { --g: var(--pull); }
+  .g-legs { --g: var(--legs); }
+  .g-core { --g: var(--core); }
+  .g-cardio { --g: var(--cardio); }
+  .g-custom { --g: var(--muted); }
+  .day-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .day-actions .btn { flex: 1 1 auto; }
+  .day-actions .wide { flex-basis: 100%; }
+  .add-day { display: flex; gap: 8px; }
+  .add-day input { flex: 1; }
+
+  #backupNotice { display: flex; gap: 8px; margin-bottom: 8px; }
+  #backupNotice:empty { display: none; }
+  #backupNotice .btn { border-color: var(--gold); }
+  #backupNotice .open { flex: 1; min-width: 0; color: var(--gold); }
+
+  /* Hero strip */
+  #heroStrip { margin-bottom: 14px; padding: 10px 12px; }
+  .hero-row { display: flex; align-items: baseline; gap: 10px; }
+  .hero-name { flex: 1; min-width: 0; font: 700 20px/1.2 var(--head); color: var(--gold); overflow-wrap: anywhere; }
+  .hero-level { font-weight: 700; }
+  .hero-gold { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-weight: 700; }
+  .hero-gold svg { width: 14px; height: 14px; fill: currentColor; }
+  .xp { height: 10px; margin: 6px 0 2px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; }
+  .xp > i { display: block; height: 100%; background: var(--gold); }
+  .xp-text { text-align: right; font-size: 13px; color: var(--muted); }
+  .week { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; font-size: 13px; }
+  .week-label { color: var(--muted); }
+  .pips { display: flex; gap: 5px; }
+  .pip { width: 14px; height: 14px; border: 2px solid var(--gold); background: transparent; }
+  .pip.on { background: var(--gold); }
+  .pip.bonus { border-color: var(--ember); border-style: dashed; }
+  .pip.bonus.on { background: var(--ember); border-style: solid; }
+  .week-note { color: var(--muted); }
+  /* Progress chart */
+  .lift-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .lift-chips .btn { padding: 6px 10px; font-size: 14px; }
+  .lift-chips [aria-pressed="true"] { border-color: var(--gold); color: var(--gold); background: rgba(201, 160, 74, .14); }
+  .chart-sub { margin: 4px 0; font-size: 13px; }
+  svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart .grid { stroke: var(--line); stroke-width: 1; }
+  .chart .tick { fill: var(--muted); font-size: 11px; }
+  .chart .line { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .chart .wash { fill: var(--gold); fill-opacity: .1; }
+  .chart .pt { fill: var(--gold); stroke: var(--card); stroke-width: 2; }
+  .chart .pt.on { fill: var(--text); }
+  .chart .hit { fill: transparent; cursor: pointer; }
+  .chart .end-label { fill: var(--text); font-size: 12px; font-weight: 700; }
+  .chart-tip { margin: 4px 0; font-size: 14px; }
+  .chart-table table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 6px; }
+  .chart-table th, .chart-table td { text-align: left; padding: 4px 0; border-bottom: 1px solid var(--line); }
+
+  /* Bounty summary under the hero strip */
+  #bountyStrip button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; width: 100%; margin-bottom: 14px; }
+  #bountyStrip .label { font-family: var(--head); color: var(--gold); text-transform: uppercase; letter-spacing: .04em; }
+  #bountyStrip .done { display: inline-flex; align-items: center; gap: 2px; color: var(--gold); }
+  #bountyStrip svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Weekly split */
+  #splitCard { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; padding: 8px 10px; }
+  .split-title { margin: 0; font-size: 13px; line-height: 1.2; color: var(--muted); }
+  .split-head { display: flex; align-items: center; gap: 8px; }
+  .split-next { flex: 1; min-width: 0; margin: 0; font: 700 16px/1.3 var(--head); color: var(--gold); }
+  .split-days { display: flex; gap: 6px; }
+  .split-days .btn { flex: 1 1 0; padding: 8px 2px; }
+  #splitCard summary { min-height: 44px; padding: 11px 0; font-size: 14px; color: var(--muted); }
+  #splitCard ul { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  #splitCard li { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 3px 0; }
+  #splitCard li span { color: var(--muted); }
+  #splitCard li strong { min-width: 0; text-align: right; }
+  .split-label { color: var(--muted); font-size: 13px; }
+
+  /* Results */
+  #results { text-align: center; }
+  #results .day-label { margin: 0 0 12px; }
+  .result-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 4px; font-size: 18px; }
+  .level-up { font: 700 22px/1.3 var(--head); color: var(--gold); margin: 14px 0; }
+  #results > .btn { width: 100%; margin-top: 12px; }
+
+  .quest-results { margin-top: 12px; }
+  .quest-results .result-row { font-size: 16px; text-align: left; }
+  .quest-results .done { color: var(--gold); }
+  .quest-results svg { width: 14px; height: 14px; margin-left: 4px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .bounty-done { color: var(--gold); margin: 6px 0; font-weight: 600; }
+  .omen-line { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+  .omen-line strong { color: var(--gold); }
+
+  /* Quests */
+  #tab-quests .card { margin-bottom: 12px; padding: 12px; }
+  #tab-quests h3 { font-size: 18px; margin-top: 16px; }
+  .quest-head { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+  .quest-head span:first-child { min-width: 0; }
+  #tab-quests .card .btn { width: 100%; margin-top: 8px; }
+  .boss-hp { height: 16px; margin: 8px 0 4px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; }
+  .boss-hp > i { display: block; height: 100%; background: linear-gradient(90deg, var(--blood), var(--ember)); }
+  .acts { list-style: none; margin: 10px 0 0; padding: 0; color: var(--muted); font-size: 14px; }
+  .acts li.now { color: var(--gold); font-weight: 600; }
+
+  /* Loot cards: face down until tapped. --r is the rarity colour. */
+  .r-common { --r: var(--common); }
+  .r-magic { --r: var(--magic); }
+  .r-rare { --r: var(--rare); }
+  .r-legendary { --r: var(--legendary); }
+  #loot h3 { margin: 16px 0 8px; font-size: 18px; }
+  .loot-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .loot-card {
+    min-width: 0; min-height: 150px; padding: 10px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    background: var(--card); border: 2px solid var(--r); border-radius: 10px; overflow-wrap: anywhere;
+  }
+  .loot-card svg { width: 48px; height: 48px; }
+  .loot-card .back svg { fill: var(--r); }
+  .loot-card .back { display: grid; place-items: center; }
+  .loot-card.flipped { animation: flip .3s ease-out; }
+  @keyframes flip { from { transform: scaleX(0); } }
+  #flipAll { width: 100%; }
+  .item-name { font: 700 16px/1.25 var(--head); color: var(--r); }
+  .item-info { color: var(--muted); font-size: 13px; }
+  .bonus { font-size: 14px; }
+  .salvaged { list-style: none; margin: 6px 0; padding: 0; }
+  .salvaged li { color: var(--r); font-weight: 600; }
+
+  /* Hero */
+  #tab-hero .card { margin-bottom: 12px; padding: 12px; }
+  #tab-hero h3 { font-size: 18px; }
+  .portrait-row { display: flex; align-items: center; gap: 12px; }
+  .portrait { flex: 0 0 80px; height: 80px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+  .portrait svg { display: block; width: 64px; height: 64px; }
+  .portrait-row > div:last-child { flex: 1; min-width: 0; }
+  .stat { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 6px 0; }
+  .stat .xp { margin: 0; }
+  .gear-slot, .bag-item { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  .gear-slot { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin-bottom: 6px; padding: 6px 10px; text-align: left; }
+  .gear-slot.filled, .bag-item { border: 2px solid var(--r); }
+  .gear-slot svg { flex: 0 0 32px; height: 32px; }
+  .gear-slot span { min-width: 0; display: flex; flex-direction: column; }
+  .bag { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); grid-auto-flow: row dense; gap: 8px; }
+  .bag-item { position: relative; aspect-ratio: 1; min-height: 44px; padding: 0; display: grid; place-items: center; }
+  .bag-item svg { width: 32px; height: 32px; }
+  .bag-item .worn { position: absolute; right: 3px; bottom: 0; font-size: 11px; font-weight: 700; color: var(--gold); }
+  .bag-item[aria-expanded="true"], .gear-slot[aria-expanded="true"] { background: rgba(201, 160, 74, .18); }
+  .item-detail { scroll-margin-bottom: calc(var(--bottom-h) + 16px); grid-column: 1 / -1; margin-bottom: 8px; padding: 10px; background: var(--bg); border: 1px solid var(--r); border-radius: 8px; }
+  .item-detail .row-buttons { margin-top: 8px; }
+  #tab-hero .wide-btn { width: 100%; }
+  .ledger-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .ledger-add input { width: 100%; }
+  #bwDate { grid-column: 1 / -1; }
+  .bw-list { list-style: none; padding: 0; margin: 8px 0 0; }
+  .bw-list li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 6px 0; }
+  .bw-list li span:first-child { flex: 1; min-width: 0; }
+  summary { cursor: pointer; min-height: 44px; padding: 10px 0; font-weight: 600; }
+
+  /* Dungeon run */
+  .run-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .run-top .btn { display: inline-flex; align-items: center; gap: 4px; }
+  .run-top svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  #lightBtn[aria-pressed="true"] { border-color: var(--gold); background: rgba(201, 160, 74, .18); color: var(--gold); }
+  .run h2 { margin: 0; overflow-wrap: anywhere; }
+  .run > .day-label { margin: 0 0 12px; overflow-wrap: anywhere; }
+  .exercise { padding: 6px 8px 8px; margin-bottom: 10px; scroll-margin: 8px 0 calc(var(--bottom-h) + 16px); }
+  .ex-head { display: flex; align-items: flex-start; gap: 2px; }
+  .ex-head .handle { flex-basis: 44px; margin-left: -8px; }
+  .ex-title { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 4px 0; }
+  .ex-name { display: flex; align-items: center; gap: 8px; }
+  .ex-name strong { min-width: 0; font-size: 17px; line-height: 1.25; }
+  .ex-name .foe-icon { flex: 0 0 56px; height: 56px; }
+  .ex-name .foe-icon svg { width: 48px; height: 48px; }
+  .foe-names { min-width: 0; display: flex; flex-direction: column; }
+  .monster-name { font: 700 16px/1.2 var(--head); color: var(--gold); letter-spacing: .03em; }
+  .ex-meta, .ex-last { color: var(--muted); font-size: 14px; }
+  .hint-tag { color: var(--gold); font-weight: 600; white-space: nowrap; }
+  .plan-toggle { flex: 0 0 auto; padding: 4px 8px; font-size: 13px; }
+  .plan-toggle[aria-expanded="true"] { border-color: var(--gold); color: var(--gold); }
+  .hint { margin: 8px 0; padding: 6px 10px; border-left: 3px solid var(--gold); background: rgba(201, 160, 74, .1); font-size: 14px; }
+  .set-row { display: flex; align-items: center; gap: 4px; margin: 8px 0; }
+  .set-n { flex: 0 0 24px; display: flex; flex-direction: column; align-items: center; line-height: 1.1; color: var(--muted); font-weight: 700; }
+  .set-row input { flex: 1 1 0; width: 0; padding: 8px 4px; text-align: center; font-size: 18px; }
+  .set-row .x { color: var(--muted); font-size: 14px; }
+  .set-row.done .set-n { color: var(--gold); }
+  .set-row.done input { background: rgba(201, 160, 74, .16); border-color: var(--gold); }
+  .tick { flex: 0 0 48px; padding: 0; display: grid; place-items: center; color: var(--muted); }
+  .tick.on { background: var(--blood); border-color: var(--gold); color: var(--text); }
+  .tick svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .remove-set { flex: 0 0 44px; padding: 0; }
+  .pr { color: var(--rare); font-size: 11px; font-weight: 700; }
+  .plan-fields { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .plan-fields label { font-size: 12px; color: var(--muted); }
+  .plan-fields .w3 { grid-column: span 3; }
+  .plan-fields .w2 { grid-column: span 2; }
+  .plan-fields .notes, .plan-fields .row-buttons { grid-column: 1 / -1; }
+  .plan-fields select, .plan-fields input { display: block; width: 100%; min-width: 0; margin-top: 2px; padding: 6px; }
+  select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; min-height: 44px; }
+  .row-buttons { display: flex; gap: 8px; }
+  .row-buttons .btn { flex: 1; }
+  /* Combat */
+  .monster.boss { border: 2px solid var(--gold); box-shadow: inset 0 0 0 3px var(--card), inset 0 0 0 4px var(--line); padding: 12px 10px; }
+  .boss .ex-name .foe-icon { flex-basis: 72px; height: 72px; }
+  .boss .ex-name .foe-icon svg { width: 64px; height: 64px; }
+  .boss .monster-name { font-size: 19px; }
+  .monster.slain .foe-icon { opacity: .45; }
+  .hp-row { position: relative; display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; }
+  .hp { flex: 1; min-width: 0; height: 12px; overflow: hidden; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; }
+  .boss .hp { height: 16px; }
+  .hp > i { display: block; height: 100%; background: linear-gradient(90deg, var(--blood), var(--ember)); transition: width .25s ease-out; }
+  .hp-text { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stamp {
+    font: 700 16px/1.2 var(--head); letter-spacing: .1em; color: var(--text); background: var(--blood);
+    border: 2px solid var(--gold); border-radius: 4px; padding: 0 6px; transform: rotate(-8deg);
+  }
+  .stamp:empty { display: none; }
+  .fx-slay .stamp { animation: stamp .3s ease-out; }
+  @keyframes stamp { from { transform: scale(2.4) rotate(-8deg); opacity: 0; } }
+  .dmg-float {
+    position: absolute; right: 25%; bottom: 0; pointer-events: none; white-space: nowrap;
+    font: 700 24px/1 var(--body); color: var(--text); text-shadow: 0 1px 3px #000, 0 0 8px #000;
+    animation: dmgFloat .35s ease-out forwards;
+  }
+  .dmg-float.crit { color: var(--rare); font-size: 28px; }
+  .dmg-float.nil { color: var(--muted); font-size: 18px; }
+  @keyframes dmgFloat { from { transform: translateY(8px); } to { transform: translateY(-28px); opacity: 0; } }
+  .shake { animation: shake .3s linear; }
+  @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+  .run-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .run-actions .clear { margin-top: 28px; min-height: 52px; } /* set apart, so it isn't tapped by mistake */
+
+  /* Chronicle and Settings */
+  #chronicle .card, #settings .card { margin-bottom: 12px; padding: 6px 12px 12px; }
+  #chronicle summary { display: flex; flex-direction: column; gap: 2px; font-weight: 400; }
+  .entry-name { font: 700 18px/1.25 var(--head); color: var(--gold); }
+  .entry-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .tag { border: 1px solid var(--line); border-radius: 999px; padding: 0 10px; font-size: 13px; color: var(--muted); }
+  .entry-loot { font-size: 14px; }
+  .entry-loot span { color: var(--r, var(--muted)); }
+  .entry-ex { border-top: 1px solid var(--line); padding: 6px 0; }
+  .entry-ex strong { display: block; }
+  .entry-ex .pr { margin-left: 3px; }
+  #chronicle details .btn { width: 100%; margin-top: 8px; }
+  #settings h3 { margin-top: 8px; font-size: 18px; }
+  #settings .btn { width: 100%; margin-top: 8px; }
+  #backupBanner { border: 1px solid var(--gold); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
+  #backupBanner p { margin: 0; }
+
+  /* Dragging */
+  body.is-dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+  body.is-dragging #days .card, body.is-dragging .exercise { transition: transform .15s; }
+  body.is-dragging .dragging {
+    position: relative; z-index: 5; transition: none; outline: 2px solid var(--gold);
+    box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .8);
+  }
+
+  /* Exercise picker */
+  body.sheet-open { overflow: hidden; }
+  #sheet { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .7); display: flex; align-items: flex-end; justify-content: center; }
+  .sheet-panel {
+    background: var(--card); width: 100%; max-width: 480px; max-height: 90vh; display: flex; flex-direction: column;
+    border-radius: 14px 14px 0 0; border-top: 3px solid var(--gold); padding-bottom: env(safe-area-inset-bottom);
+    animation: sheetUp .2s ease-out;
+  }
+  @keyframes sheetUp { from { transform: translateY(40px); opacity: .5; } }
+  .sheet-top { padding: 12px 12px 4px; border-bottom: 1px solid var(--line); }
+  .title-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .title-row h2 { margin: 0; font-size: 20px; min-width: 0; overflow-wrap: anywhere; }
+  .sheet-top input { width: 100%; margin-top: 10px; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 6px; scrollbar-width: none; }
+  .chips button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
+  .chips button.on { background: var(--blood); border-color: var(--gold); }
+  .dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 2px; background: var(--g); box-shadow: 0 0 0 1px rgba(232, 220, 192, .4); }
+  #libList { overflow-y: auto; padding: 0 12px 24px; overscroll-behavior: contain; }
+  #libList h3 { margin: 16px 0 4px; font-size: 16px; border-left: 4px solid var(--g, var(--gold)); padding-left: 8px; }
+  #libList .muted { padding-top: 16px; }
+  .lib-item {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 8px 2px; text-align: left;
+    background: none; border: 0; border-bottom: 1px solid var(--line);
+  }
+  .lib-item .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .lib-item .note { font-size: 12px; color: var(--muted); }
+  .lib-item .add { flex: 0 0 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 6px; }
+  .lib-item.in .add { background: var(--blood); border-color: var(--gold); }
+  .add svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+
+<main>
+  <section id="firstRun" hidden></section>
+  <section id="tab-dungeons">
+    <div id="dungeonList">
+      <div id="backupNotice"></div>
+      <div id="heroStrip" class="card"></div>
+      <div id="bountyStrip"></div>
+      <div id="splitCard" class="card"></div>
+      <h2>Dungeons</h2>
+      <div id="days"></div>
+      <div class="add-day">
+        <input id="newDayName" placeholder="Name a day, e.g. Monday" aria-label="New day name" autocomplete="off">
+        <button type="button" class="btn primary" onclick="addDay()">+ Add day</button>
+      </div>
+    </div>
+    <div id="run" hidden></div>
+    <div id="results" hidden></div>
+  </section>
+  <section id="tab-quests" hidden>
+    <h2>Quests</h2>
+    <div id="quests"></div>
+  </section>
+  <section id="tab-hero" hidden>
+    <h2>Hero</h2>
+    <div id="heroSheet"></div>
+    <div class="card">
+      <h3>Ledger</h3>
+      <div class="ledger-add">
+        <input type="date" id="bwDate" aria-label="Date">
+        <input id="bwWeight" inputmode="decimal" placeholder="Weight (lbs)" aria-label="Bodyweight" autocomplete="off">
+        <button type="button" class="btn primary" onclick="addBodyweight()">Add</button>
+      </div>
+      <div id="bodyweight"></div>
+    </div>
+  </section>
+  <section id="tab-chronicle" hidden>
+    <h2>Chronicle</h2>
+    <div id="progress" class="card"></div>
+    <div id="chronicle"></div>
+    <div id="settings"></div>
+    <input type="file" id="importInput" accept=".json" onchange="importPicked(this)" hidden>
+  </section>
+</main>
+<footer></footer>
+
+<!-- Exercise picker (add or swap) -->
+<div id="sheet" hidden onclick="if (event.target === this) closeLibrary()">
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-top">
+      <div class="title-row">
+        <h2 id="sheetTitle">Add monster</h2>
+        <button type="button" class="btn primary" id="libDone" onclick="closeLibrary()">Done</button>
+      </div>
+      <input id="libSearch" type="search" placeholder="Search (optional)" aria-label="Search exercises" autocomplete="off" oninput="lib.query = this.value; renderLibrary()">
+      <div class="chips" id="libChips"></div>
+    </div>
+    <div id="libList"></div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div class="bottom">
+  <div id="recovery">
+    <div id="recoveryFill" aria-hidden="true"></div>
+    <div class="recovery-row" role="group" aria-label="Recovery timer">
+      <button type="button" id="pauseBtn" onclick="togglePause()" aria-label="Pause"><span id="timerDisplay">0:00</span><svg viewBox="0 0 24 24" aria-hidden="true"><path id="pauseIcon" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+      <button type="button" data-preset="30" onclick="pickPreset(30)">30s</button>
+      <button type="button" data-preset="60" onclick="pickPreset(60)">60s</button>
+      <button type="button" data-preset="90" onclick="pickPreset(90)">90s</button>
+      <button type="button" data-preset="120" onclick="pickPreset(120)">2m</button>
+      <button type="button" onclick="resetTimer()" aria-label="Reset">&#8634;&#xFE0E;</button>
+      <button type="button" id="autoBtn" onclick="toggleAuto()" aria-pressed="true" title="Start recovery when a set is ticked">auto</button>
+    </div>
+  </div>
+  <nav class="tabs">
+    <button type="button" data-tab="dungeons">
+      <span class="tab-ico" data-ico="tabDungeons"></span>
+      <span>Dungeons</span>
+    </button>
+    <button type="button" data-tab="quests">
+      <span class="tab-ico" data-ico="tabQuests"></span>
+      <span>Quests</span>
+    </button>
+    <button type="button" data-tab="hero">
+      <span class="tab-ico" data-ico="tabHero"></span>
+      <span>Hero</span>
+    </button>
+    <button type="button" data-tab="chronicle">
+      <span class="tab-ico" data-ico="tabChronicle"></span>
+      <span>Chronicle</span>
+    </button>
+  </nav>
+</div>
+
+<script>
+const APP_VERSION = "1.8";
+const STORAGE_KEY = "workoutRpg";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// ---------- Small helpers ----------
+function el(id) { return document.getElementById(id); }
+function uid() { return "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function num(v) { const n = parseFloat(v); return isNaN(n) ? null : n; }
+function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+// "2026-11-06" for a date, in local time
+function localDay(date) {
+  const d = new Date(date);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+function todayStr() { return localDay(new Date()); }
+function parseDay(ymd) { // local noon, so day arithmetic isn't upset by clock changes
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(y, m - 1, d, 12);
+}
+function fmtDate(iso) {
+  return new Date(iso).toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" });
+}
+function fmtDay(ymd) { // "2026-11-06" as a local date
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function categoryOf(name) {
+  for (const cat in LIBRARY) if (LIBRARY[cat].includes(name)) return cat;
+  return "Custom";
+}
+// "Push - Chest" -> "push" (used for the colour of each muscle group)
+function groupOf(category) {
+  const g = String(category || "").split(" ")[0];
+  return GROUPS.includes(g) ? g.toLowerCase() : "custom";
+}
+function isCardio(name) { return categoryOf(name).startsWith("Cardio"); }
+function defaultType(name) { return TIME_EXERCISES.includes(name) ? "time" : REPS_EXERCISES.includes(name) ? "reps" : "weight"; }
+function defaultTime(name) { return isCardio(name) ? [1200, 1800] : [30, 60]; } // seconds
+
+// Seconds from "90", "1:30" etc.
+function parseTime(v) {
+  const s = String(v ?? "").trim();
+  const m = s.match(/^(\d+):(\d{1,2})$/);
+  const n = m ? Number(m[1]) * 60 + Number(m[2]) : num(s);
+  return n > 0 ? Math.round(n) : null;
+}
+// 45 -> "45s", 90 -> "1:30", 1200 -> "20 min"
+function fmtDur(sec) {
+  if (sec < 60) return sec + "s";
+  if (sec >= 600 && sec % 60 === 0) return sec / 60 + " min";
+  return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+}
+
+function fnv1a(s) {
+  let h = 0x811c9dc5;
+  for (let n = 0; n < s.length; n++) h = Math.imul(h ^ s.charCodeAt(n), 0x01000193) >>> 0;
+  return h;
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const t = el("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1000);
+}
+
+// Every random roll goes through rng(), so tests can seed it.
+let random = Math.random;
+function rng() { return random(); }
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function setSeed(n) { random = n == null ? Math.random : mulberry32(n); }
+
+// ---------- Exercise library ----------
+const LIBRARY = {
+  "Push - Chest": ["Bench Press", "Incline Bench Press", "Decline Bench Press", "Dumbbell Press", "Incline Dumbbell Press", "Decline Dumbbell Press", "Machine Chest Press", "Smith Machine Bench Press", "Chest Fly", "Incline Dumbbell Fly", "Pec Deck", "Cable Crossover", "Low-to-High Cable Fly", "Push-Ups", "Incline Push-Ups", "Decline Push-Ups", "Dips (Chest)", "Landmine Press", "Svend Press"],
+  "Push - Shoulders": ["Overhead Press", "Seated Barbell Press", "Dumbbell Shoulder Press", "Machine Shoulder Press", "Arnold Press", "Push Press", "Lateral Raise", "Cable Lateral Raise", "Machine Lateral Raise", "Front Raise", "Plate Front Raise", "Upright Row", "Pike Push-Ups", "Handstand Push-Ups"],
+  "Push - Triceps": ["Tricep Pushdown", "Rope Pushdown", "Single-Arm Cable Pushdown", "Skull Crushers", "Dumbbell Skull Crushers", "Overhead Tricep Extension", "Cable Overhead Extension", "Close-Grip Bench Press", "JM Press", "Dips (Triceps)", "Bench Dips", "Diamond Push-Ups", "Kickbacks"],
+  "Pull - Back": ["Deadlift", "Rack Pull", "Pull-Ups", "Chin-Ups", "Neutral-Grip Pull-Ups", "Assisted Pull-Ups", "Lat Pulldown", "Close-Grip Lat Pulldown", "Straight-Arm Pulldown", "Barbell Row", "Pendlay Row", "Dumbbell Row", "Chest-Supported Row", "Seated Cable Row", "T-Bar Row", "Machine Row", "Meadows Row", "Inverted Row", "Back Extension"],
+  "Pull - Rear Delts / Traps": ["Face Pulls", "Reverse Fly", "Reverse Pec Deck", "Cable Rear Delt Fly", "Barbell Shrugs", "Dumbbell Shrugs", "Farmer's Carry"],
+  "Pull - Biceps": ["Barbell Curl", "EZ-Bar Curl", "Dumbbell Curl", "Alternating Dumbbell Curl", "Hammer Curl", "Incline Dumbbell Curl", "Preacher Curl", "Spider Curl", "Cable Curl", "Bayesian Cable Curl", "Concentration Curl", "Reverse Curl"],
+  "Pull - Forearms / Grip": ["Wrist Curl", "Reverse Wrist Curl", "Dead Hang", "Plate Pinch", "Wrist Roller"],
+  "Legs - Quads": ["Squat", "Front Squat", "Goblet Squat", "Hack Squat", "Smith Machine Squat", "Leg Press", "Lunges", "Walking Lunges", "Reverse Lunges", "Bulgarian Split Squat", "Step-Ups", "Leg Extension", "Sissy Squat", "Wall Sit"],
+  "Legs - Hamstrings / Glutes": ["Romanian Deadlift", "Stiff-Leg Deadlift", "Sumo Deadlift", "Single-Leg Romanian Deadlift", "Lying Leg Curl", "Seated Leg Curl", "Nordic Curl", "Hip Thrust", "Glute Bridge", "Cable Kickback", "Cable Pull-Through", "Good Mornings", "Kettlebell Swing"],
+  "Legs - Adductors / Abductors": ["Hip Adduction Machine", "Hip Abduction Machine", "Copenhagen Plank", "Banded Lateral Walk"],
+  "Legs - Calves": ["Standing Calf Raise", "Seated Calf Raise", "Leg Press Calf Raise", "Single-Leg Calf Raise", "Tibialis Raise"],
+  "Core": ["Plank", "Side Plank", "Crunches", "Bicycle Crunch", "Hanging Leg Raise", "Hanging Knee Raise", "Lying Leg Raise", "Russian Twist", "Cable Crunch", "Ab Wheel", "Dead Bug", "Bird Dog", "Mountain Climbers", "Pallof Press", "Cable Woodchopper", "V-Ups", "Hollow Body Hold", "Sit-Ups"],
+  "Cardio / Conditioning": ["Treadmill", "Incline Walk", "Stationary Bike", "Rowing Machine", "Stair Climber", "Elliptical", "Jump Rope", "Burpees", "Sled Push", "Battle Ropes", "Box Jumps"]
+};
+const GROUPS = ["Push", "Pull", "Legs", "Core", "Cardio"];
+// How each exercise is tracked: weight × reps, reps only (bodyweight), or time (holds and cardio).
+// Library exercises start with a sensible type; it can be changed per exercise under "Tracks".
+const TRACK_TYPES = { weight: "Weight \u00d7 reps", reps: "Reps only", time: "Time" };
+const TIME_EXERCISES = ["Plank", "Side Plank", "Hollow Body Hold", "Wall Sit", "Dead Hang", "Copenhagen Plank",
+  "Treadmill", "Incline Walk", "Stationary Bike", "Rowing Machine", "Stair Climber", "Elliptical", "Jump Rope", "Battle Ropes"];
+const REPS_EXERCISES = ["Push-Ups", "Incline Push-Ups", "Decline Push-Ups", "Dips (Chest)", "Pike Push-Ups", "Handstand Push-Ups",
+  "Dips (Triceps)", "Bench Dips", "Diamond Push-Ups", "Pull-Ups", "Chin-Ups", "Neutral-Grip Pull-Ups", "Inverted Row",
+  "Back Extension", "Sissy Squat", "Nordic Curl", "Glute Bridge", "Banded Lateral Walk", "Crunches", "Bicycle Crunch",
+  "Hanging Leg Raise", "Hanging Knee Raise", "Lying Leg Raise", "Russian Twist", "Ab Wheel", "Dead Bug", "Bird Dog",
+  "Mountain Climbers", "V-Ups", "Sit-Ups", "Burpees", "Box Jumps"];
+const TIME_OPTIONS = [10, 15, 20, 30, 40, 45, 60, 75, 90, 120, 150, 180, 240, 300, 360, 420, 480, 600, 720, 900, 1200, 1500, 1800, 2400, 2700, 3600];
+const EFFORT_OPTIONS = ["RIR 0", "RIR 1", "RIR 2", "RIR 3", "RIR 4", "RPE 6", "RPE 7", "RPE 7.5", "RPE 8", "RPE 8.5", "RPE 9", "RPE 9.5", "RPE 10"];
+
+// ---------- Pixel art ----------
+// Every sprite is 16 x 16 pixels, placed by hand. "." is transparent, "K" the dark outline; other letters
+// come from the sprite's palette. Tab icons use the button's text colour, so they turn gold when selected.
+const PIXEL_PAL = {
+  K: "#0E0C0B",
+  w: "#E8DCC0",
+  e: "#E8C14A",
+  x: "#FFF4C8",
+  push: {
+    a: "#C8462B",
+    b: "#8A2A17",
+    c: "#EE7A52"
+  },
+  pull: {
+    a: "#8FA3B8",
+    b: "#56677C",
+    c: "#D2DDE8"
+  },
+  legs: {
+    a: "#6B8A3A",
+    b: "#3F5320",
+    c: "#A3C064",
+    s: "#7D756B",
+    t: "#4E4740",
+    u: "#A9A196"
+  },
+  core: {
+    a: "#A3241A",
+    b: "#5E0F09",
+    c: "#D2503C"
+  },
+  cardio: {
+    a: "#C9A04A",
+    b: "#7E5F22",
+    c: "#F0CF7E"
+  },
+  custom: {
+    a: "#5F5753",
+    b: "#38322F",
+    c: "#8F8580"
+  },
+  hero: {
+    s: "#9AA0A8",
+    t: "#5A6068",
+    u: "#D6DADF",
+    p: "#D2A07A",
+    q: "#9A6A4A",
+    r: "#8E1B12",
+    g: "#C9A04A",
+    h: "#6B4A2E",
+    m: "#3A2A20",
+    v: "#4B3F6B",
+    y: "#7A68A8"
+  },
+  gear: {
+    s: "#9AA0A8",
+    t: "#5A6068",
+    u: "#D6DADF",
+    h: "#8A5A34",
+    m: "#4E3220",
+    g: "#C9A04A",
+    o: "#F0CF7E",
+    r: "#A3241A",
+    j: "#EE7A52",
+    n: "#B07A4E"
+  },
+  tab: {
+    a: "currentColor",
+    b: "currentColor/.55"
+  }
+};
+const PIXEL_ART = {
+  brute: { pal: "push", rows: [
+    ".K............K.",
+    "KwK..........KwK",
+    "KwwK........KwwK",
+    ".KwwKKKKKKKKwwK.",
+    "..KKaaaaaaaaKK..",
+    "..KaccaaaaaaaK..",
+    ".KaaeeaaaaeeaaK.",
+    ".KaaKeaaaaeKaaK.",
+    ".KaaaaaaaaaaaaK.",
+    ".KbaaaKKKKaaabK.",
+    ".KbaaKwKKwKaabK.",
+    "KKbbaaKKKKaabbKK",
+    "KabbbaaaaaabbbaK",
+    "KaabbbbbbbbbbaaK",
+    "KaaaKbbbbbbKaaaK",
+    "KKKKKKKKKKKKKKKK"] },
+  wraith: { pal: "pull", rows: [
+    ".....KKKKKK.....",
+    "...KKccaaaaKK...",
+    "..KccaaaaaaaaK..",
+    ".KcaaKKKKKKaabK.",
+    ".KaaKKKKKKKKabK.",
+    "KcaKKeKKKKeKKabK",
+    "KaaKKxKKKKxKKabK",
+    "KaaKKKKKKKKKKabK",
+    "KaabKKKKKKKKbabK",
+    ".KaabKKKKKKbaaK.",
+    ".KaaabbbbbbaabK.",
+    ".KcaaaaaaaaaabK.",
+    ".KaaaaaaaaaaabK.",
+    "KaaKaabKaaKaabK.",
+    "KaK.KaK.KaK.KbK.",
+    ".K...K...K...K.."] },
+  golem: { pal: "legs", rows: [
+    "....KKKKKKKK....",
+    "...KuussssssK...",
+    "..KcussssssstK..",
+    "..KsseKsseKstK..",
+    "..KssKKssKKstK..",
+    "..KsssssssssstK.",
+    ".KKKsKKKKKKstKKK",
+    "KacKsssaassstKbK",
+    "KaaKssaeeasstKbK",
+    "KabKsssaassttKbK",
+    "KKKKsssssssttKKK",
+    "...KcssKKssstK..",
+    "...KssK..KsstK..",
+    "..KassK..KsabbK.",
+    "..KaabK..KaabbK.",
+    "..KKKKK..KKKKKK."] },
+  serpent: { pal: "core", rows: [
+    ".........KKKK...",
+    "........KccaaK..",
+    ".......KcaeaaaK.",
+    ".......KaaaaaaKK",
+    "........KKaabKwK",
+    "..........KabK.K",
+    "...KKKK...KabK..",
+    "..KccaaKKKaabK..",
+    ".KcaKKaaaaabK...",
+    ".KaK..KKKKKK....",
+    ".KaaKKKKKKKK....",
+    "..KaaccaaaaaKK..",
+    "...KKaaaaaaabbK.",
+    "..KccKKKKKKbbbK.",
+    ".KaaaaaaaabbbK..",
+    "..KKKKKKKKKKK..."] },
+  hound: { pal: "cardio", rows: [
+    ".K............K.",
+    "KcK..........KcK",
+    "KbaK........KabK",
+    "KbaaKKKKKKKKaabK",
+    ".KaaaaaaaaaaaaK.",
+    ".KcaaaaaaaaaacK.",
+    "KaaxeKaaaaKexaaK",
+    "KaaaKKaaaaKKaaaK",
+    ".KaaaaacccaaaaK.",
+    ".KbaaaccccaaabK.",
+    "..KbacccccccbK..",
+    "..KbacKKKKcabK..",
+    "...KbwKcKKwbK...",
+    "...KbbccccbbK...",
+    "....KbbbbbbK....",
+    ".....KKKKKK....."] },
+  shade: { pal: "custom", rows: [
+    "......KKKK......",
+    "....KKccaaKK....",
+    "...KcaaaaaaaK...",
+    "..KcaaaaaaaaaK..",
+    "..KaaxKaaxKaaK..",
+    ".KcaaeKaaeKaabK.",
+    ".KaaaaaaaaaaabK.",
+    ".KaaaKKKKKaaabK.",
+    ".KaaaaKKKaaaabK.",
+    "KcaaaaaaaaaaaabK",
+    "KaaaaaaaaaaaabbK",
+    "KaabaaaaaaaabbbK",
+    ".KabbaaaaaabbbK.",
+    ".KabKbbaabbKbK..",
+    "..KK.KbK.KbK.K..",
+    "......K...K....."] },
+  warden: { pal: "hero", rows: [
+    ".....KKKKKK.....",
+    "....KuussssK....",
+    "...KussssssstK..",
+    "...KsKKKKKKstK..",
+    "...KsKpeppeKtK..",
+    "...KsKppppKKtK..",
+    "...KsssKKssstK..",
+    "....KKsssstKK...",
+    "..KKrrKsstKrrKK.",
+    ".KgrrrrKKrrrrrK.",
+    "KgggKrrrrrrrrrK.",
+    "KgggKKrrrrrrrrrK",
+    "KguggKrrsKsrrrK.",
+    "KgggKKrrsKsrrrK.",
+    ".KgK.KrrrrrrrK..",
+    "..K..KKKKKKKKK.."] },
+  reaver: { pal: "hero", rows: [
+    "K............K..",
+    "KwK.........KwK.",
+    ".KwKKKKKKKKKwK..",
+    "..KhhhhhhhhhK...",
+    "..KhKKKKKKKhK...",
+    "..KKpeppepKKK...",
+    "..KKppppppKK.KK.",
+    "...KpqKKqpK.KuuK",
+    "...KKpppppK.KusK",
+    "..KhhKKKKKhhKtsK",
+    ".KhhhhhmhhhhKtK.",
+    "KphhhhmhhhhhhKK.",
+    "KppKhhmhhhhKhK..",
+    "KpK.KhhhhhhKpK..",
+    ".K..KmmKKmmK.K..",
+    "....KKK..KKK...."] },
+  hexknight: { pal: "hero", rows: [
+    "......KKKK......",
+    ".....KyvvvK.....",
+    "....KyvvvvvK....",
+    "...KyvvKKvvvK...",
+    "...KvvKKKKvvK...",
+    "...KvKeKKeKvK...",
+    "...KvKKKKKKvK...",
+    "...KvvKKKKvvK.Kx",
+    "..KvvvvKKvvvvKeK",
+    ".KvvsvvvvvvsvKgK",
+    "KvvssvvexvvssvKg",
+    "KvvssvvvvvvssvKg",
+    "KvvsvvyyvvvsvvKg",
+    ".KvvvyvvyvvvvK.g",
+    "..KvvvvvvvvvK..g",
+    "...KKKKKKKKKK..."] },
+  weapon: { pal: "gear", rows: [
+    "............KKK.",
+    "...........KuuK.",
+    "..........KusuK.",
+    ".........KusuK..",
+    "........KusuK...",
+    ".......KusuK....",
+    "......KusuK.....",
+    "..KK.KusuK......",
+    "..KgKusuK.......",
+    "...KgsuK........",
+    "...KKgK.........",
+    "..KmKKgK........",
+    ".KmK...KK.......",
+    "KgK.............",
+    "KK..............",
+    "................"] },
+  helm: { pal: "gear", rows: [
+    "................",
+    "................",
+    ".......KK.......",
+    "......KjrK......",
+    "......KrrK......",
+    "....KKKKKKKK....",
+    "...KuussssttK...",
+    "..KusssssssstK..",
+    "..KuKKKKKKKKtK..",
+    ".KusKKKKKKKKstK.",
+    ".KusssssssssstK.",
+    ".KussKssssKsstK.",
+    ".KgssKssssKssgK.",
+    "..KgssssssssgK..",
+    "...KKKKKKKKKK...",
+    "................"] },
+  chest: { pal: "gear", rows: [
+    "................",
+    ".KKK........KKK.",
+    "KuusKKKKKKKKsttK",
+    "KussKuuutttKsstK",
+    "KusssKssssKssstK",
+    ".KKssssssssssKK.",
+    "..KusssssssstK..",
+    "..KusssggssstK..",
+    "..KusssggssstK..",
+    "..KusssggssstK..",
+    "..KKKKKKKKKKKK..",
+    "..KggggggggggK..",
+    "..KusssssssstK..",
+    "...KusssssstK...",
+    "....KKKKKKKK....",
+    "................"] },
+  gloves: { pal: "gear", rows: [
+    "................",
+    "...KK.KK.KK.KK..",
+    "..KnhKnhKnhKhmK.",
+    "..KnhKnhKnhKhmK.",
+    "..KnhKnhKnhKhmK.",
+    "..KnhKnhKnhKhmK.",
+    ".KKnhhhhhhhhhmK.",
+    "KnKnhhhhhhhhhmK.",
+    "KnnKhhhhhhhhhmK.",
+    ".KnnKhhhhhhhhmK.",
+    "..KnhhhhhhhhmmK.",
+    "...KggggggggggK.",
+    "...KhhhhhhhhhmK.",
+    "...KhhhhhhhhhmK.",
+    "...KKKKKKKKKKKK.",
+    "................"] },
+  boots: { pal: "gear", rows: [
+    "................",
+    "....KKKKKKKK....",
+    "....KggggggoK...",
+    "....KnhhhhhmK...",
+    "....KnhhhhhmK...",
+    "....KnhhhhhmK...",
+    "....KnhhhhhmK...",
+    "....KnhhhhhmK...",
+    "....KnhhhhhhmK..",
+    "....KnhhhhhhhmKK",
+    "...KnhhhhhhhhhmK",
+    "...KnhhhhhhhhhmK",
+    "...KmmmmmmmmmmmK",
+    "...KKKKKKKKKKKKK",
+    "................",
+    "................"] },
+  amulet: { pal: "gear", rows: [
+    "..KK........KK..",
+    ".KgK........KgK.",
+    ".KoK........KgK.",
+    "..KgK......KgK..",
+    "..KoK......KgK..",
+    "...KgK....KgK...",
+    "...KoK....KgK...",
+    "....KgK..KgK....",
+    ".....KgKKgK.....",
+    "......KggK......",
+    ".....KgjrgK.....",
+    "....KgjjrrgK....",
+    "....KgjjrrgK....",
+    ".....KgjrgK.....",
+    "......KggK......",
+    ".......KK......."] },
+  ring: { pal: "gear", rows: [
+    "................",
+    "......KKKK......",
+    ".....KjjrrK.....",
+    "....KKjjrrKK....",
+    "...KoKKKKKKgK...",
+    "..KoK......KgK..",
+    ".KoK........KgK.",
+    ".KoK........KgK.",
+    ".KoK........KgK.",
+    ".KoK........KgK.",
+    "..KoK......KgK..",
+    "...KoKKKKKKgK...",
+    "....KKooggKK....",
+    "......KKKK......",
+    "................",
+    "................"] },
+  tabDungeons: { pal: "tab", rows: [
+    "................",
+    ".....KKKKKK.....",
+    "...KKaaaaaaKK...",
+    "..KaaaaaaaaaaK..",
+    ".KaaaKKKKKKaaaK.",
+    ".KaaKbbbbbbKaaK.",
+    "KaaKbbbbbbbbKaaK",
+    "KaaKbKbbbbKbKaaK",
+    "KaaKbKbbbbKbKaaK",
+    "KaaKbKbbbbKbKaaK",
+    "KaaKbKbbbbKbKaaK",
+    "KaaKbbbbbbbbKaaK",
+    "KaaaKKKKKKKKaaaK",
+    "KaaaaaaaaaaaaaaK",
+    "KKKKKKKKKKKKKKKK",
+    "................"] },
+  tabQuests: { pal: "tab", rows: [
+    "................",
+    ".KKKKKKKKKKKKKK.",
+    "KaaaaaaaaaaaaaaK",
+    "KbKKKKKKKKKKKKbK",
+    ".KaaaaaaaaaaaaK.",
+    ".KabbbbbbbbbbaK.",
+    ".KaaaaaaaaaaaaK.",
+    ".KabbbbbbbbbbaK.",
+    ".KaaaaaaaaaaaaK.",
+    ".KabbbbbbbbbbaK.",
+    ".KaaaaaaaaaaaaK.",
+    "KbKKKKKKKKKKKKbK",
+    "KaaaaaaaaaaaaaaK",
+    ".KKKKKKKKKKKKKK.",
+    "................",
+    "................"] },
+  tabHero: { pal: "tab", rows: [
+    "................",
+    ".KKKKKKKKKKKKKK.",
+    ".KaaaaabbaaaaaK.",
+    ".KaaaaabbaaaaaK.",
+    ".KaaaaabbaaaaaK.",
+    ".KabbbbbbbbbbaK.",
+    ".KaaaaabbaaaaaK.",
+    ".KaaaaabbaaaaaK.",
+    "..KaaaabbaaaaK..",
+    "..KaaaabbaaaaK..",
+    "...KaaabbaaaK...",
+    "....KaabbaaK....",
+    ".....KaaaaK.....",
+    "......KKKK......",
+    "................",
+    "................"] },
+  tabChronicle: { pal: "tab", rows: [
+    "................",
+    ".KKKKK....KKKKK.",
+    "KaaaaaKKKKaaaaaK",
+    "KabbbaaKKaabbbaK",
+    "KaaaaaaKKaaaaaaK",
+    "KabbbaaKKaabbbaK",
+    "KaaaaaaKKaaaaaaK",
+    "KabbbaaKKaabbbaK",
+    "KaaaaaaKKaaaaaaK",
+    "KabbaaaKKaaabbaK",
+    "KaaaaaaKKaaaaaaK",
+    "KKKKKaaKKaaKKKKK",
+    "....KKKKKKKK....",
+    "................",
+    "................",
+    "................"] }
+};
+const pixelCache = {};
+// Paths for one 16 x 16 frame, one per colour. colourOf(x, y, ch) may override a pixel's colour.
+function pixelPaths(rows, colours, colourOf) {
+  const paths = {};
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length;) {
+      const ch = row[x];
+      let n = 1;
+      const colour = ch === "." ? null : (colourOf && colourOf(x, y, ch)) || colours[ch] || PIXEL_PAL[ch];
+      while (row[x + n] === ch && (!colourOf || ((colourOf(x + n, y, ch) || colours[ch] || PIXEL_PAL[ch]) === colour))) n++;
+      if (colour) paths[colour] = (paths[colour] || "") + `M${x} ${y}h${n}v1h-${n}z`;
+      x += n;
+    }
+  });
+  return Object.entries(paths).map(([key, d]) => {
+    const [colour, alpha] = key.split("/");
+    return `<path fill="${colour}"${alpha ? ` fill-opacity="${alpha}"` : ""} d="${d}"/>`;
+  }).join("");
+}
+const pxSvg = (cls, body, size = 16) => `<svg class="px${cls}" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
+
+// A still sprite
+function pixelSvg(name) {
+  if (pixelCache[name]) return pixelCache[name];
+  const sprite = PIXEL_ART[name];
+  return (pixelCache[name] = pxSvg("", pixelPaths(sprite.rows, PIXEL_PAL[sprite.pal])));
+}
+
+// Boss art (since 1.8): 32 x 32, each family's monster with a gold crown; drawn at 64 px on the boss card
+const BOSS_ART = {
+  brute: { pal: "push", rows: [
+    "..KK.......K...K...K........KK..",
+    ".KwwK.....KxK.KxK.KxK......KwwK.",
+    ".KwwK.....KeK.KeK.KeK......KwwK.",
+    "KwwwwKK...KeeKeeeKeeK....KKwwwwK",
+    "KwwwwwK...KxxxxxxxxxK....KwwwwwK",
+    ".KwwwwwKK.KedeereedeK..KKwwwwwK.",
+    ".KKwwwwwwKKKKKKKKKKKKKKwwwwwwKK.",
+    "...KwwwwKaaaaaaaaaaaaaaKwwwwK...",
+    "...KKKKKKaaaaaaaaaaaaaaKKKKKK...",
+    "....KKKaaaaaaaaaaaaaaaaaaKKK....",
+    "....KaKaaccaaaaaaaaaaaaaaKaK....",
+    "...KaaaaccccaaaaaaaaaaaaaaaaK...",
+    "...KaaaaeeeeaaaaaaaaaeeaaaaaK...",
+    "..KaaaaaeeeeaaaaaaaaeeeeaaaaaK..",
+    "..KaaaaaKeeeaaaaaaaaeeeKaaaaaK..",
+    "..KaaaaaaKeaaaaaaaaaaeKaaaaaaK..",
+    "..KaaaaaaaaaaaaaaaaaaaaaaaaaaK..",
+    "..KaaaaaaaaaaaaaaaaaaaaaaaaaaK..",
+    "..KbbaaaaaaaaKKKKKKaaaaaaaabbK..",
+    "..KbbbaaaaaKKKKKKKKKKaaaaabbbK..",
+    "..KbbbaaaaKKwwKKKKwwKKaaaabbbK..",
+    ".KKKbbbaaaKKwwKKKKwwKKaaabbbKKK.",
+    ".KKKbbbaaaaKKKKKKKKKKaaaabbbKKK.",
+    "KKKKbbbbbaaaaKeeeeKaaaabbbbbKKKK",
+    "KKKabbbbbaaaaKeaaeKaaaabbbbbaKKK",
+    "KaaaabbbbbbaaaKeeKaaabbbbbbaaaaK",
+    "KaaaabbbbbbbbbbbbbbbbbbbbbbaaaaK",
+    "KaaaaaabbbbbbbbbbbbbbbbbbaaaaaaK",
+    "KaaaaaaaKbbbbbbbbbbbbbbKaaaaaaaK",
+    "KKKaaaaKKKKbbbbbbbbbbKKKKaaaaKKK",
+    "KKKaaaaKKKKbbbbbbbbbbKKKKaaaaKKK",
+    ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+  ] },
+  wraith: { pal: "pull", rows: [
+    "...........K...K...K............",
+    "..........KxK.KxK.KxK...........",
+    "..........KeK.KeK.KeK...........",
+    "..........KeeKeeeKeeK...........",
+    "..........KxxxxxxxxxK...........",
+    "..........KedeereedeK...........",
+    "...........KKKKKKKKKK...........",
+    ".........KKcccaaaaaaaKK.........",
+    ".......KKcccccaaaaaaaaaKK.......",
+    ".....KKccccccaaaaaaaaaaaaKK.....",
+    ".....KcccccaaaaaaaaaaaaaaaK.....",
+    "...KKccccaaaaaaaaaaaaaaaaaaKK...",
+    "...KcccaaaaKKKKKKKKKKaaaaabbK...",
+    "..KccaaaaKKKKKKKKKKKKKKaaabbbK..",
+    "..KaaaaaaKKKKKKKKKKKKKKaaabbbK..",
+    ".KKKaaaKKKKKKKKKKKKKKKKKKaabbbK.",
+    ".KccaaaKKKeeKKKKKKKKeeKKKaabbbK.",
+    "KccaaaKKKKeeKKKKKKKKeeKKKKaabbbK",
+    "KaaaaaKKKKxxKKKKKKKKxxKKKKaabbbK",
+    "KaaaaaKKKKxxKKKKKKKKxxKKKKaabbbK",
+    "KaaaaaKKKKKKKKKKKKKKKKKKKKaabbbK",
+    "KaaaaaKKKKKKKKKKKKKKKKKKKKaabbbK",
+    "KaaaaabKKKKKKKKKKKKKKKKKKbaabbbK",
+    ".KaaaaabbKKKKKKKKKKKKKKbbaaabbK.",
+    "..KaaaaaabbKKKKKKKKKKbbaaaaaaK..",
+    "..KaaaaaabbbbbbbbbbbbbbaaaabbK..",
+    "..KcccaaaaaaaaaaaaaaaaaaaabbbK..",
+    "KaaaaaKKaaaabbKKaaaaKaaaaabbbK..",
+    "KaaaaK..KaaaaK..KaaaaK..KbbbbK..",
+    ".KaaK....KaaK....KaaK....KbbK...",
+    ".KaaK....KaaK....KaaK....KbbK...",
+    "..KK......KK......KK......KK...."
+  ] },
+  golem: { pal: "legs", rows: [
+    "...........K...K...K............",
+    "..........KxK.KxK.KxK...........",
+    "..........KeK.KeK.KeK...........",
+    "..........KeeKeeeKeeK...........",
+    "..........KxxxxxxxxxK...........",
+    "..........KedeereedeK...........",
+    ".........KKKKKKKKKKKKKK.........",
+    ".......KKuuusssssssssssKK.......",
+    ".......KuuuussssssssssssK.......",
+    ".....KKuuuussssssssssssssKK.....",
+    ".....KccuuusssssssssssssttK.....",
+    "....KcccussssssssssssssstttK....",
+    "....KsssssseKsssssseKssstttK....",
+    "....KssssseKKKsssseKKKsstttK....",
+    "....KsssssKKKKssssKKKKsstttK....",
+    "....KssssssKKssssssKKsssstttK...",
+    "....KsssssssssssssssssssssttK...",
+    "...KKKKssssssssssssssssssstttKK.",
+    "...KKKKsssKKKKKKKKKKKKsssttKKKK.",
+    ".KKaKKKKssKKKKKKKKKKKKssttKKKKKK",
+    ".KaacKKKesssssaaaassssssttKKbbbK",
+    "KaaaacKKsesssaaaaaasssssetKKbbbK",
+    "KaaaaaKKesssaaeeeeaasssettKKbbbK",
+    "KaaaaaKKsessaaeeeeaassstetKKbbbK",
+    "KKKabKKKsssssssaassssstettKKbbbK",
+    ".....KKKccssssssssssssstttKKK...",
+    "......KcccsssKsKKsKssssstttK....",
+    "......KsssssssK..KsssssstttK....",
+    ".....KKKsssssK....KsssssttKKK...",
+    "....KKKaaabKKK....KKKaaabbbKKK..",
+    "....KKKaaabKKK....KKKaaabbbKKK..",
+    ".....KKKKKKKK......KKKKKKKKKK..."
+  ] },
+  serpent: { pal: "core", rows: [
+    "....................K.K.K.......",
+    "...................KxKxKxK......",
+    "...................KeeeeeK......",
+    "...................KedrdeK......",
+    "...................KKKKKK.......",
+    ".................KKcccaaaKK.....",
+    ".................KccccaaaaK.....",
+    "...............KKcccccaaaaaKK...",
+    "...............KcccaeeaaaaaaK...",
+    "..............KccaaaeeaaaaaaaKK.",
+    "..............KaaaaaaaaaaaaaKKK.",
+    "...............KaaaaaaaaaaaKKKKK",
+    "...............KKaaaaaaaabKKwwwK",
+    ".................KKaKaaabbKwwwwK",
+    "...................KaaaabbbK..KK",
+    "....................KaaabbbK..KK",
+    ".......KKKKKK.......KaaabbbK....",
+    ".....KKcccaaaKK....KaaaabbbK....",
+    ".....KccccaaaaaKKKKaKaaabbbK....",
+    "...KKcccccaaaaaaaaaaaaabbbK.....",
+    "...KcccaacaaaaaaaaaaaaabbKK.....",
+    "..KccaaaKKKKaaaaaaaaaabbK.......",
+    "..KaaaaK....KaKKKKKKKKKKK.......",
+    "...KaaaaaaccKKKKKKKKKKKKK.......",
+    "...KKaaaaaccccaaaaaaaaaKKKK.....",
+    ".....KaaaaaccaaaaaaaaaaaKbbKK...",
+    "......KaKaaaaaaaaaaaaaaabbbbK...",
+    ".....KcccKKKKKKKKKKKKKbbbbbbbK..",
+    "...KKcccccKKKKKKKKKKKbbbbbbbK...",
+    "..KaaaaaaaaaaaaaaaaabbbbbbbKK...",
+    "...KKaaaaaaaaaaaaaaabbbbbKK.....",
+    ".....KKKKKKKKKKKKKKKKKKKK......."
+  ] },
+  hound: { pal: "cardio", rows: [
+    "..KK.......K...K...K........KK..",
+    ".KccK.....KxK.KxK.KxK......KccK.",
+    ".KccK.....KeK.KeK.KeK......KccK.",
+    "KccccKK...KeeKeeeKeeK....KKccccK",
+    "KbbbaaK...KxxxxxxxxxK....KaabbbK",
+    "KbbbaaaKK.KedeereedeK..KKaaabbbK",
+    "KbbbaaaaaKKKKKKKKKKKKKKaaaaabbbK",
+    ".KbbaaaaaaaaaaaaaaaaaaaaaaaabbK.",
+    ".KKKaaaaaaaaaaaaaaaaaaaaaaaaKKK.",
+    "..KaaaaaaaaaaaaaaaaaaaaaaaaaaK..",
+    "..KcccaaaaaaaaaaaaaaaaaaaacccK..",
+    ".KKKccaaaaaaaaaaaaaaaaaaaaccKKK.",
+    ".KaaaarrrrKaaaaaaaaaaKrrrraaaaK.",
+    "KaaaaarrrKKKaaaaaaaaKKKrrraaaaaK",
+    "KaaaaaaaKKKKaaaaaaaaKKKKaaaaaaaK",
+    ".KaaaaaaaKKaaaaaaaaaaKKaaaaaaaK.",
+    ".KaaaaaaaaaaaaaccccaaaaaaaaaaaK.",
+    "..KaaaaaaaaaacccccccaaaaaaaaaK..",
+    "..KbbaaaaaaaacccccccaaaaaaabbK..",
+    "...KbbbaaaaccccccccccaaaabbbK...",
+    "...KbbbaaaacccccccccccccbbbbK...",
+    "....KbbbaaccccccccccccccbbbK....",
+    "....KbbbaacccKKKKKKccccabbbK....",
+    ".....KbbbaccKKKKKKKKccabbbK.....",
+    ".....KbbbbwwKKccKKKKwwbbbbK.....",
+    "......KbbbbwKccccKKKwbbbbK......",
+    "......KbbbbbccccccccbbbbbK......",
+    ".......KbbbbbccccccbbbbbK.......",
+    ".......KKbbbbbbbbbbbbbbKK.......",
+    ".........KbbbbbbbbbbbbK.........",
+    ".........KKbbbbbbbbbbKK.........",
+    "...........KKKKKKKKKK..........."
+  ] },
+  shade: { pal: "custom", rows: [
+    "...........K...K...K............",
+    "..........KxK.KxK.KxK...........",
+    "..........KeK.KeK.KeK...........",
+    "..........KeeKeeeKeeK...........",
+    "..........KxxxxxxxxxK...........",
+    "..........KedeereedeK...........",
+    "...........KKKKKKKKK............",
+    "...........KKcccaaaKK...........",
+    ".........KKKccccaaaaaKK.........",
+    ".......KKcaKcccaaaaaaaaKK.......",
+    ".......KccaaaaaaaaaaaaaaK.......",
+    ".....KKccaaaaaaKKaaaaaaaaKK.....",
+    ".....KcccaaaaaaxeaaaaaaaaaK.....",
+    "....KccaaaaaaaaaaaaaaaaaaaaK....",
+    "....KaaaaaaxKaaaaaaxKaaaaaaK....",
+    "...KKKaaaaxxKKaaaaxxKKaaaaKKK...",
+    "...KccaaaaeeKKaaaaeeKKaaaabbK...",
+    "..KccaaaaaaeKaaaaaaeKaaaaabbbK..",
+    "..KaaaaaaaaaaaaaaaaaaaaaaabbbK..",
+    "..KaaaaaaaaaaaaaaaaaaaaaaabbbK..",
+    "..KaaaaaaaKKKKKKKKKKaaaaaabbbK..",
+    "..KaaaaaaaKKKKKKKKKKaaaaaabbbK..",
+    "..KaaaaaaaaKKKKKKKKaaaaaaabbbK..",
+    ".KKKaaaaaaaaaKKKKaaaaaaaaaabbbK.",
+    ".KccaaaaaaaaaaaaaaaaaaaaaaaabbK.",
+    ".KaaaabbbaaaaaaaaaaaaaabbbbbbbK.",
+    "..KaaabbbbbaaaaaaaaaabbbbbbbK...",
+    "...KaabbKKbbbbaaaabbbbKbbbbK....",
+    "...KKabK..KbbbbK..KbbbbK..KK....",
+    ".....KK....KbbK....KbbK...KK....",
+    "...........KbbK....KbbK.........",
+    "............KK......KK.........."
+  ] }
+};
+const BOSS_PAL = { r: "#A3241A", d: "#8A6420" }; // the crown's ruby and dark gold
+const BOSS_SVG = {};
+function bossSvg(family) {
+  const key = family.toLowerCase(), sprite = BOSS_ART[key];
+  return BOSS_SVG[key] || (BOSS_SVG[key] = pxSvg(" boss-art", pixelPaths(sprite.rows, { ...PIXEL_PAL[sprite.pal], ...BOSS_PAL }), 32));
+}
+
+// Worn gear: the helm, chest and weapon pixels of each hero take on the equipped item's rarity colour.
+// The helm and weapon use the light half of the ramp, the chest the deeper half, so the two stay apart.
+const GEAR_REGION = {
+  warden: (x, y, c) => y <= 7 && "stu".includes(c) ? "helm" : y >= 8 && c === "r" ? "chest" : y >= 8 && x <= 4 && "gu".includes(c) ? "weapon" : null,
+  reaver: (x, y, c) => y <= 4 && c === "h" ? "helm" : y >= 9 && x <= 11 && "hm".includes(c) ? "chest" : x >= 12 && "stu".includes(c) ? "weapon" : null,
+  hexknight: (x, y, c) => y <= 8 && "vy".includes(c) ? "helm" : y >= 9 && x <= 13 && "vys".includes(c) ? "chest" : x >= 14 && "gx".includes(c) ? "weapon" : null
+};
+const GEAR_TONE = { u: 0, y: 0, x: 0, s: 1, v: 1, g: 1, r: 1, h: 1, t: 2, m: 2 };
+const GEAR_RAMP = {
+  magic: ["#A9BFF2", "#6E8FE0", "#3E5BA8", "#283B70"],
+  rare: ["#F6DC86", "#E8C14A", "#A8842A", "#6E561C"],
+  legendary: ["#F5A866", "#E8742A", "#A8481A", "#6C2E10"]
+};
+// worn: { helm, chest, weapon } -> rarity, or missing
+function heroSvg(sprite, worn) {
+  const key = sprite + "|" + ["helm", "chest", "weapon"].map(slot => worn[slot] || "").join(",");
+  if (pixelCache[key]) return pixelCache[key];
+  const region = GEAR_REGION[sprite];
+  const colourOf = (x, y, ch) => {
+    const slot = region(x, y, ch), rarity = slot && worn[slot];
+    return rarity && GEAR_RAMP[rarity] ? GEAR_RAMP[rarity][GEAR_TONE[ch] + (slot === "chest" ? 1 : 0)] : null;
+  };
+  return (pixelCache[key] = pxSvg("", pixelPaths(PIXEL_ART[sprite].rows, PIXEL_PAL[PIXEL_ART[sprite].pal], colourOf)));
+}
+
+// ---------- State and storage ----------
+// Everything that is loaded is cleaned first, so old or broken data can't stop the page loading.
+const artSvg = path => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`;
+const PORTRAIT_SVG = {
+  warden: pixelSvg("warden"),
+  reaver: pixelSvg("reaver"),
+  hexblade: pixelSvg("hexknight")
+};
+// The three looks a hero can have; only the portrait and title differ
+const ARCHETYPES = {
+  warden: { title: "Warden", svg: PORTRAIT_SVG.warden },
+  reaver: { title: "Reaver", svg: PORTRAIT_SVG.reaver },
+  hexblade: { title: "Hexknight", svg: PORTRAIT_SVG.hexblade }
+};
+const SLOTS = ["weapon", "helm", "chest", "gloves", "boots", "amulet", "ring"];
+const STATS = ["strength", "grip", "vitality", "endurance"];
+const RARITIES = ["common", "magic", "rare", "legendary"];
+
+function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
+function list(v) { return Array.isArray(v) ? v : []; }
+function count(v) { const n = num(v); return Number.isFinite(n) && n > 0 ? n : 0; }
+function text(v) { return typeof v === "string" && v ? v : null; }
+// A stored date as a string every date calculation can read, or null. A number is turned into an ISO string;
+// years far from now are refused too, as week arithmetic throws at the edges of the date range.
+function dateText(v) {
+  const t = new Date(v || NaN).getTime();
+  if (!(t >= 0 && t < Date.UTC(2100, 0))) return null;
+  return typeof v === "string" ? v : new Date(t).toISOString();
+}
+
+function cleanHero(h) {
+  if (!isObj(h) || !text(h.name)) return null;
+  return {
+    name: h.name,
+    archetype: Object.keys(ARCHETYPES).includes(h.archetype) ? h.archetype : "warden",
+    createdAt: text(h.createdAt) || new Date().toISOString()
+  };
+}
+
+function cleanSet(s) {
+  const str = v => (v != null ? String(v) : "");
+  return { weight: s ? str(s.weight) : "", reps: s ? str(s.reps) : "", time: s ? str(s.time) : "", done: !!(s && s.done) };
+}
+
+function cleanPlanExercise(e) {
+  if (!e || typeof e !== "object" || !e.name) return null;
+  const name = String(e.name);
+  const libCat = categoryOf(name);
+  const legacyReps = num(e.reps);                       // old-app versions before 1.7 had one "reps" number
+  let repMin = num(e.repMin) ?? legacyReps ?? 8;
+  let repMax = num(e.repMax) ?? legacyReps ?? 12;
+  if (repMin > repMax) [repMin, repMax] = [repMax, repMin];
+  const [tMin, tMax] = defaultTime(name);
+  let timeMin = num(e.timeMin) ?? tMin, timeMax = num(e.timeMax) ?? tMax;
+  if (timeMin > timeMax) [timeMin, timeMax] = [timeMax, timeMin];
+  return {
+    id: e.id ? String(e.id) : uid(),
+    name,
+    // Library exercises always use the library's body part
+    category: libCat !== "Custom" ? libCat : (e.category ? String(e.category) : "Custom"),
+    type: TRACK_TYPES[e.type] ? e.type : defaultType(name),
+    sets: Math.max(1, Math.min(20, Math.round(num(e.sets) ?? (isCardio(name) ? 1 : 3)))),
+    repMin: Math.max(1, Math.round(repMin)),
+    repMax: Math.max(1, Math.round(repMax)),
+    timeMin: Math.max(1, Math.round(timeMin)),               // seconds
+    timeMax: Math.max(1, Math.round(timeMax)),
+    rir: e.rir != null ? String(e.rir) : "",
+    weight: e.weight != null ? String(e.weight) : "",   // planned weight, used as a hint when there's no history
+    notes: e.notes != null ? String(e.notes) : ""
+  };
+}
+
+// Training days (each one is a dungeon)
+function cleanPlan(data) {
+  const seenDays = new Set(), seen = new Set(), seenSplits = new Set();
+  return list(data).filter(isObj).map((d, i) => {
+    let id = d.id ? String(d.id) : uid();
+    while (seenDays.has(id)) id = uid();
+    seenDays.add(id);
+    const exercises = list(d.exercises).map(cleanPlanExercise).filter(Boolean);
+    exercises.forEach(e => { while (seen.has(e.id)) e.id = uid(); seen.add(e.id); });
+    let session = null;
+    if (isObj(d.session) && isObj(d.session.sets)) {
+      session = {
+        started: dateText(d.session.started) || new Date().toISOString(), omen: text(d.session.omen),
+        swiftRests: Math.floor(count(d.session.swiftRests)), sets: {}
+      };
+      exercises.forEach(e => {
+        const rows = d.session.sets[e.id];
+        if (Array.isArray(rows)) session.sets[e.id] = rows.slice(0, 30).map(cleanSet);
+      });
+    }
+    const day = { id, name: d.name ? String(d.name) : "Day " + (i + 1), collapsed: !!d.collapsed, light: !!d.light, exercises, session };
+    // Which day of the 3-day split this dungeon is filled with, if any
+    if ([1, 2, 3].includes(d.split) && !seenSplits.has(d.split)) {
+      day.split = d.split;
+      seenSplits.add(d.split);
+      if (text(d.filled)) day.filled = d.filled;   // what it was last filled from (see splitFill)
+    }
+    return day;
+  });
+}
+
+function cleanLogExercise(e) {
+  if (!e || typeof e !== "object" || !e.name) return null;
+  const str = v => (v != null ? String(v) : "");
+  let sets;
+  if (Array.isArray(e.sets)) {
+    sets = e.sets.filter(isObj).map(s => ({ weight: str(s.weight), reps: str(s.reps), time: str(s.time), pr: !!s.pr }));
+  } else {
+    // Old-app logs from before 1.7 stored "3 sets of 10 at 135": turn that into 3 set entries
+    const n = Math.max(0, Math.min(20, Math.round(num(e.sets) ?? 0)));
+    sets = Array.from({ length: n }, () => ({ weight: str(e.weight), reps: str(e.reps), time: "", pr: false }));
+  }
+  const type = TRACK_TYPES[e.type] ? e.type
+    : sets.some(s => parseTime(s.time)) ? "time" : sets.some(s => num(s.weight) > 0) ? "weight" : "reps";
+  const name = String(e.name), libCat = categoryOf(name);
+  // Game results; entries from the old app have none
+  const value = v => { const n = num(v); return Number.isFinite(n) ? n : null; };
+  return {
+    name, type, sets, notes: e.notes ? String(e.notes) : "",
+    category: libCat !== "Custom" ? libCat : (text(e.category) || "Custom"),
+    damage: value(e.damage), health: value(e.health),
+    slain: typeof e.slain === "boolean" ? e.slain : null,
+    boss: !!e.boss
+  };
+}
+
+function cleanItem(i) {
+  if (!isObj(i) || !SLOTS.includes(i.slot) || !text(i.name)) return null;
+  const bonuses = list(i.bonuses).filter(isObj).map(b => {
+    const pct = count(b.pct);
+    if (!pct) return null;
+    if (b.kind === "gold") return { kind: "gold", pct };
+    return b.kind === "xp" && STATS.includes(b.stat) ? { kind: "xp", stat: b.stat, pct } : null;
+  }).filter(Boolean);
+  return {
+    id: text(i.id) || uid(), slot: i.slot, rarity: RARITIES.includes(i.rarity) ? i.rarity : "common",
+    name: i.name, bonuses, found: text(i.found) || new Date().toISOString()
+  };
+}
+
+function cleanInventory(data) {
+  const seen = new Set();
+  return list(data).map(cleanItem).filter(Boolean).map(item => {
+    while (seen.has(item.id)) item.id = uid();
+    seen.add(item.id);
+    return item;
+  });
+}
+
+// Daily bodyweight entries, newest first
+function cleanBody(data) {
+  return list(data)
+    .filter(b => isObj(b) && /^\d{4}-\d{2}-\d{2}$/.test(b.date) && num(b.weight) > 0)
+    .map(b => ({ date: b.date, weight: num(b.weight) }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+// Finished workouts, newest first
+function cleanLog(data) {
+  const seen = new Set();
+  return list(data)
+    .filter(l => isObj(l) && dateText(l.date))
+    .map(l => {
+      let id = text(l.id) || uid();
+      while (seen.has(id)) id = uid();
+      seen.add(id);
+      const exercises = list(l.exercises).map(cleanLogExercise).filter(Boolean);
+      return {
+        id,
+        date: dateText(l.date),
+        day: l.day ? String(l.day) : "Workout",
+        dungeon: text(l.dungeon) || "",
+        light: !!l.light,
+        imported: l.imported === true || l.xp == null,   // no XP recorded: it wasn't cleared in the game
+        exercises,
+        xp: count(l.xp),
+        gold: count(l.gold),
+        crits: l.crits != null ? count(l.crits) : exercises.reduce((n, e) => n + e.sets.filter(x => x.pr).length, 0),
+        loot: list(l.loot).filter(k => typeof k === "string")
+      };
+    })
+    .sort((a, b) => new Date(b.date) - new Date(a.date));
+}
+
+const BOUNTY_KINDS = ["dungeons", "slay", "crit", "hold", "sets"];
+function cleanBounty(b) {
+  if (!isObj(b) || !BOUNTY_KINDS.includes(b.kind) || !count(b.target)) return null;
+  const grouped = b.kind === "slay" || b.kind === "crit";
+  if (grouped && !GROUPS.some(g => g.toLowerCase() === b.group)) return null;
+  return {
+    id: text(b.id) || uid(), kind: b.kind, ...(grouped && { group: b.group }),
+    target: count(b.target), progress: count(b.progress),
+    done: b.done === true, paid: b.paid === true, rerolled: b.rerolled === true, bonusPaid: b.bonusPaid === true
+  };
+}
+
+// Runs while the page is loading, so it can't use anything from the splits section further down
+function cleanSplitPicks(p) {
+  if (!isObj(p)) return null;
+  const names = Object.entries(p).map(([id, name]) => [id, text(name)]).filter(([, name]) => name);
+  return names.length ? Object.fromEntries(names) : null;
+}
+
+function cleanSplits(raw) {
+  const s = isObj(raw) ? raw : {};
+  const days = isObj(s.days) ? s.days : {};
+  const lastWeek = isObj(s.lastWeek) ? s.lastWeek : {};
+  const entry = d => {
+    const picks = isObj(d) && /^\d{4}-\d{2}-\d{2}$/.test(d.weekStart) ? cleanSplitPicks(d.picks) : null;
+    if (!picks) return null;
+    const out = { weekStart: d.weekStart, rerolls: Math.floor(count(d.rerolls)), picks };
+    // Slots the user swapped (`mine`) or took out (`removed`) this week
+    for (const key of ["mine", "removed"]) {
+      const ids = list(d[key]).filter(text);
+      if (ids.length) out[key] = ids;
+    }
+    return out;
+  };
+  return {
+    next: [1, 2, 3].includes(s.next) ? s.next : 1,
+    days: Object.fromEntries([1, 2, 3].map(n => [n, entry(days[n])])),
+    lastWeek: Object.fromEntries([1, 2, 3].map(n => [n, cleanSplitPicks(lastWeek[n])]))
+  };
+}
+
+function cleanState(raw) {
+  const s = isObj(raw) ? raw : {};
+  const equipped = isObj(s.equipped) ? s.equipped : {};
+  const quests = isObj(s.quests) ? s.quests : {};
+  const settings = isObj(s.settings) ? s.settings : {};
+  const inventory = cleanInventory(s.inventory);
+  return {
+    version: APP_VERSION,
+    hero: cleanHero(s.hero),
+    plan: cleanPlan(s.plan),
+    log: cleanLog(s.log),
+    bodyweight: cleanBody(s.bodyweight),
+    gold: count(s.gold),
+    bonusXp: count(s.bonusXp),
+    inventory,
+    // An equipped id must be an item you own, of that slot
+    equipped: Object.fromEntries(SLOTS.map(slot =>
+      [slot, inventory.some(i => i.slot === slot && i.id === equipped[slot]) ? equipped[slot] : null])),
+    quests: {
+      weekStart: /^\d{4}-\d{2}-\d{2}$/.test(quests.weekStart) ? quests.weekStart : "",
+      bounties: list(quests.bounties).map(cleanBounty).filter(Boolean),
+      missedDungeonWeeks: count(quests.missedDungeonWeeks)
+    },
+    splits: cleanSplits(s.splits),
+    settings: {
+      autoRecovery: settings.autoRecovery !== false,
+      lastPreset: count(settings.lastPreset) || 90,
+      lastBackup: dateText(settings.lastBackup),
+      snoozeUntil: dateText(settings.snoozeUntil),
+      importedKeys: list(settings.importedKeys).filter(k => typeof k === "string"),
+      openRun: text(settings.openRun)                      // the day whose run screen is open
+    }
+  };
+}
+
+function loadState() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) {}
+  return cleanState(raw);
+}
+
+let state = loadState();
+
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    toast("Could not save in this browser");
+  }
+}
+
+// Ticking and typing save a moment later, so a long history isn't written out on every tap and keystroke.
+// A pending save is written at once when the page is hidden or closed, so nothing is lost.
+const SAVE_DELAY = 400;
+let saveTimer = null;
+function saveSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, SAVE_DELAY);
+}
+function flushSave() { if (saveTimer !== null) save(); }
+addEventListener("pagehide", flushSave);
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushSave(); });
+
+// ---------- History cache ----------
+// Everything worked out from the whole log is kept until the log changes, so a tick doesn't rescan years of workouts.
+// logChanged() is called wherever the log is edited; a new log array (import, reset) starts empty by itself.
+let logVersion = 0;
+const logCache = new WeakMap();
+function logChanged() { logVersion++; }
+function fromLog(log, key, make) {
+  let cache = logCache.get(log);
+  if (!cache || cache.version !== logVersion || cache.length !== log.length) {
+    cache = { version: logVersion, length: log.length, values: new Map() };
+    logCache.set(log, cache);
+  }
+  if (!cache.values.has(key)) cache.values.set(key, make());
+  return cache.values.get(key);
+}
+
+// ---------- Workout core ----------
+// History, PRs and hints
+function e1rm(weight, reps) { return weight * (1 + reps / 30); } // estimated one-rep max (Epley)
+
+// A set counts if it has reps or a time
+function hasData(s) { return num(s.reps) > 0 || parseTime(s.time) > 0; }
+
+// Only the parts of a set that matter for this kind of exercise
+function forType(type, s) {
+  return { weight: type === "weight" ? s.weight : "", reps: type === "time" ? "" : s.reps, time: type === "time" ? s.time : "", done: s.done };
+}
+
+// Most recent logged session for an exercise, among the entries that pass `wanted`
+function lastSession(name) { return fromLog(state.log, "last|" + name, () => findSession(name, state.log)); }
+
+function findSession(name, entries) {
+  for (const entry of entries) {
+    const ex = entry.exercises.find(e => e.name === name && e.sets.some(hasData));
+    if (ex) return { date: entry.date, sets: ex.sets.filter(hasData) };
+  }
+  return null;
+}
+
+// Best set ever logged for an exercise. A copy, as callers add today's sets to it.
+function bestSoFar(name) { return { ...fromLog(state.log, "best|" + name, () => findBest(name)) }; }
+
+function findBest(name) {
+  const best = { e1rm: 0, reps: 0, time: 0, any: false };
+  for (const entry of state.log) for (const ex of entry.exercises) {
+    if (ex.name !== name) continue;
+    for (const s of ex.sets) addToBest(best, s);
+  }
+  return best;
+}
+function addToBest(best, s) {
+  const t = parseTime(s.time), w = num(s.weight), r = num(s.reps);
+  if (t) { best.any = true; best.time = Math.max(best.time, t); return; }
+  if (!r) return;
+  best.any = true;
+  if (w > 0) best.e1rm = Math.max(best.e1rm, e1rm(w, r));
+  else best.reps = Math.max(best.reps, r);
+}
+
+// Which of today's ticked sets beat everything before them (needs some history to compare with)
+function sessionPRs(name, sets) {
+  const best = bestSoFar(name);
+  if (!best.any) return sets.map(() => false);
+  return sets.map(s => {
+    if (!s.done || !hasData(s)) return false;
+    const t = parseTime(s.time), w = num(s.weight), r = num(s.reps);
+    // Longest time, best estimated 1RM, or most reps without weight
+    const pr = t ? t > best.time : w > 0 ? e1rm(w, r) > best.e1rm + 1e-9 : r > best.reps;
+    addToBest(best, s);
+    return pr;
+  });
+}
+
+// "185 \u00d7 8, 8, 7" when the weight is the same, otherwise "185\u00d78, 175\u00d78"
+function formatSets(sets) {
+  const done = sets.filter(hasData);
+  if (!done.length) return "";
+  if (done.some(s => parseTime(s.time))) {
+    return done.map(s => parseTime(s.time) ? fmtDur(parseTime(s.time)) : s.reps + " reps").join(", ");
+  }
+  const weights = done.map(s => String(s.weight || "").trim());
+  if (weights.every(w => w === weights[0])) {
+    return weights[0] ? weights[0] + " \u00d7 " + done.map(s => s.reps).join(", ") : done.map(s => s.reps).join(", ") + " reps";
+  }
+  return done.map(s => (s.weight ? s.weight + "\u00d7" : "") + s.reps).join(", ");
+}
+
+// Progressive overload: hit the top of the rep range on every target set last time? Add weight.
+function overloadHint(ex, last) {
+  if (!last) return "";
+  if (ex.type === "time") {
+    const times = last.sets.map(s => parseTime(s.time)).filter(Boolean);
+    if (times.length < ex.sets || !times.slice(0, ex.sets).every(t => t >= ex.timeMax)) return "";
+    return `You hit ${fmtDur(ex.timeMax)}+ on every set last time. Go a little longer or try a harder variation.`;
+  }
+  const sets = last.sets.filter(s => num(s.reps));
+  if (sets.length < ex.sets || !sets.slice(0, ex.sets).every(s => num(s.reps) >= ex.repMax)) return "";
+  return ex.type === "weight" && num(sets[0].weight) > 0
+    ? `You hit ${ex.repMax}+ reps on every set last time. Add weight today (about +5 lbs).`
+    : `You hit ${ex.repMax}+ reps on every set last time. Try a harder variation, or switch Tracks to "Weight \u00d7 reps" and add weight.`;
+}
+
+// What to pre-fill for a set: last session's numbers, or the plan
+function suggestion(ex, n, last) {
+  const s = last && (last.sets[n] || last.sets[last.sets.length - 1]);
+  return {
+    weight: s ? String(s.weight || "") : ex.weight,
+    reps: s && num(s.reps) ? String(s.reps) : String(ex.repMax),
+    time: String((s && parseTime(s.time)) || ex.timeMin)
+  };
+}
+
+function targetText(ex) {
+  const [a, b, f] = ex.type === "time" ? [ex.timeMin, ex.timeMax, fmtDur] : [ex.repMin, ex.repMax, String];
+  if (a === b) return f(a);
+  const lo = f(a), hi = f(b);
+  // "10 min–12 min" reads better as "10–12 min"
+  return (lo.endsWith(" min") && hi.endsWith(" min") ? lo.slice(0, -4) : lo) + "\u2013" + hi;
+}
+
+// Rough length of a day's workout in minutes, to the nearest 5: about 4 s a rep, the middle of a time target,
+// a minute to set up each exercise, and the last-used rest after every set but the last
+const SEC_PER_REP = 4, SETUP_SEC = 60;
+function estimateMinutes(day) {
+  let sec = 0, sets = 0;
+  for (const ex of day.exercises) {
+    const work = ex.type === "time" ? (ex.timeMin + ex.timeMax) / 2 : (ex.repMin + ex.repMax) / 2 * SEC_PER_REP;
+    sec += SETUP_SEC + ex.sets * work;
+    sets += ex.sets;
+  }
+  sec += Math.max(0, sets - 1) * state.settings.lastPreset;
+  return Math.max(5, Math.round(sec / 300) * 5);
+}
+
+// Days
+function addDay() {
+  const input = el("newDayName");
+  const name = input.value.trim() || "Day " + (state.plan.length + 1);
+  state.plan.push({ id: uid(), name, collapsed: false, light: false, exercises: [], session: null });
+  input.value = "";
+  save(); renderDungeons();
+}
+
+function deleteDay(i) {
+  if (!confirm("Delete " + state.plan[i].name + "?")) return;
+  state.plan.splice(i, 1);
+  save(); renderDungeons();
+}
+
+function renameDay(i) {
+  const name = prompt("New name for this day:", state.plan[i].name);
+  if (name && name.trim()) { state.plan[i].name = name.trim(); save(); renderDungeons(); }
+}
+
+function duplicateDay(i) {
+  const copy = JSON.parse(JSON.stringify(state.plan[i]));
+  copy.id = uid();
+  copy.name += " (copy)";
+  copy.collapsed = false;
+  copy.session = null;
+  delete copy.split;                 // the original stays the split day
+  delete copy.filled;
+  copy.exercises.forEach(e => e.id = uid());
+  state.plan.splice(i + 1, 0, copy);
+  save(); renderDungeons();
+}
+
+function toggleDay(i) {
+  state.plan[i].collapsed = !state.plan[i].collapsed;
+  save(); renderDungeons();
+}
+
+// Dungeon run. The open day is also kept in settings, so a reload comes back to it; unfolded cards are not.
+let runDayId = null;
+const openCards = new Set(), openPlans = new Set();
+
+function openRun(dayIndex) {
+  ensureWeek(new Date());
+  results = null;
+  runDayId = state.settings.openRun = state.plan[dayIndex].id;
+  openCards.clear();
+  openPlans.clear();
+  save(); renderDungeons();
+  window.scrollTo(0, 0);
+}
+
+function closeRun() {
+  runDayId = state.settings.openRun = null;
+  save(); renderDungeons();
+  window.scrollTo(0, 0);
+}
+
+function toggleLight(dayIndex) {
+  const day = state.plan[dayIndex];
+  day.light = !day.light;
+  save(); renderDungeons();
+}
+
+function abandonRun(dayIndex) {
+  const day = state.plan[dayIndex];
+  if (day.session && !confirm("Clear the sets you've entered for " + day.name + "? Nothing will be saved to the Chronicle.")) return;
+  day.session = null;
+  day.light = false;
+  closeRun();
+}
+
+// Exercises
+function findEx(i, id) { return state.plan[i].exercises.find(e => e.id === id); }
+function newExercise(name) { return cleanPlanExercise({ name }); }
+
+function toggleCard(id) {
+  openCards.has(id) ? openCards.delete(id) : openCards.add(id);
+  renderDungeons();
+}
+
+function togglePlan(id) {
+  openPlans.has(id) ? openPlans.delete(id) : openPlans.add(id);
+  renderDungeons();
+}
+
+function deleteExercise(i, id) {
+  const day = state.plan[i], ex = findEx(i, id);
+  if (!confirm("Remove " + ex.name + " from " + day.name + "?")) return;
+  day.exercises = day.exercises.filter(e => e.id !== id);
+  if (day.session) delete day.session.sets[id];
+  noteSplitChange(day, ex.name, null);
+  save(); renderDungeons();
+}
+
+function updatePlan(i, id, field, value) {
+  const ex = findEx(i, id);
+  if (field === "rir" || field === "type") ex[field] = value;
+  else ex[field] = Number(value);
+  if (field === "repMin" && ex.repMin > ex.repMax) ex.repMax = ex.repMin;
+  if (field === "repMax" && ex.repMax < ex.repMin) ex.repMin = ex.repMax;
+  if (field === "timeMin" && ex.timeMin > ex.timeMax) ex.timeMax = ex.timeMin;
+  if (field === "timeMax" && ex.timeMax < ex.timeMin) ex.timeMin = ex.timeMax;
+  // Fewer target sets: drop the empty rows at the end of today's sets (sets with data are kept)
+  const session = state.plan[i].session;
+  const rows = field === "sets" && session && session.sets[id];
+  if (rows) {
+    while (rows.length > ex.sets) {
+      const s = rows[rows.length - 1];
+      if (s.done || String(s.weight).trim() || String(s.reps).trim() || String(s.time).trim()) break;
+      rows.pop();
+    }
+  }
+  save(); renderDungeons();
+}
+
+function updateNotes(i, id, value) {
+  findEx(i, id).notes = value;
+  saveSoon(); // no re-render so typing isn't interrupted
+}
+
+// Logging sets
+const emptySet = () => ({ weight: "", reps: "", time: "", done: false });
+
+function rowsFor(day, ex) {
+  const saved = (day.session && day.session.sets[ex.id]) || [];
+  return Array.from({ length: Math.max(ex.sets, saved.length) }, (_, n) => saved[n] || emptySet());
+}
+
+function editableSets(dayIndex, exId) {
+  const day = state.plan[dayIndex], ex = findEx(dayIndex, exId);
+  if (!day.session) {
+    day.session = { started: new Date().toISOString(), omen: omenFor(day, todayStr()).id, swiftRests: 0, sets: {} };
+  }
+  const rows = day.session.sets[exId] || (day.session.sets[exId] = []);
+  while (rows.length < ex.sets) rows.push(emptySet());
+  return rows;
+}
+
+// Time sets have a minutes box and a seconds box; store the total in seconds
+function updateTime(i, id, n, row) {
+  const [m, sec] = row.querySelectorAll("input");
+  const total = Math.round((num(m.value) || 0) * 60 + (num(sec.value) || 0));
+  const set = editableSets(i, id)[n];
+  set.time = total > 0 ? String(total) : "";
+  saveSoon(); // no re-render so typing isn't interrupted
+  if (set.done) refreshCombat(i, id);
+}
+
+function updateSet(i, id, n, field, value) {
+  const set = editableSets(i, id)[n];
+  set[field] = value;
+  saveSoon(); // no re-render so typing isn't interrupted
+  if (set.done) refreshCombat(i, id); // only ticked sets deal damage
+}
+
+function toggleDone(dayIndex, exId, n) {
+  const day = state.plan[dayIndex], ex = findEx(dayIndex, exId);
+  ensureWeek(new Date());
+  const set = editableSets(dayIndex, exId)[n];
+  const before = monsterState(day, ex);
+  const questsBefore = bountyCounts();
+  if (set.done) {
+    set.done = false;
+  } else {
+    // Ticking an empty set fills in last time's numbers
+    const sug = suggestion(ex, n, lastSession(ex.name));
+    if (ex.type === "time") {
+      if (!parseTime(set.time)) set.time = sug.time;
+    } else {
+      if (ex.type === "weight" && !String(set.weight).trim() && sug.weight) set.weight = sug.weight;
+      if (!String(set.reps).trim()) set.reps = sug.reps;
+      if (!num(set.reps)) { toast("Enter the reps for this set first."); return; }
+    }
+    set.done = true;
+  }
+  const questNews = bountyNews(questsBefore, updateBounties());
+  // A rest is counted before the save, so a tick writes to storage only once
+  lastTick = set.done ? { dayId: day.id, at: Date.now() } : null;
+  const resting = set.done && state.settings.autoRecovery;
+  if (resting) countSwiftRest();
+  saveSoon(); renderDungeons(); keepInView(exId);
+  if (set.done) {
+    const after = monsterState(day, ex), crit = after.crits[n];
+    // Sets beyond the target deal no damage
+    hitEffects(exId, before, after, n < ex.sets ? setVolume(ex.type, set) : 0, crit);
+    toast(crit ? "New PR on " + ex.name + "!" : questNews || "Set " + (n + 1) + " done.");
+  }
+  // Last, so the rest never holds up the tick's feedback. Still inside the tap, which iOS needs for sound.
+  if (resting) startTimer(state.settings.lastPreset);
+}
+
+function addSetRow(i, id) {
+  const rows = editableSets(i, id);
+  const prev = rows[rows.length - 1];
+  rows.push({ ...emptySet(), weight: prev ? prev.weight : "" });
+  save(); renderDungeons(); keepInView(id);
+}
+
+function removeSetRow(i, id, n) {
+  editableSets(i, id).splice(n, 1);
+  save(); renderDungeons(); keepInView(id);
+}
+
+// Exercise picker (add or swap)
+let lib = { mode: "add", day: 0, exId: null, group: "All", query: "", added: {} };
+
+function openLibrary(mode, i, exId) {
+  const ex = exId ? findEx(i, exId) : null;
+  const group = ex ? (LIBRARY[ex.category] ? "Similar" : "All") : (recentNames().length ? "Recent" : "All");
+  lib = { mode, day: i, exId: exId || null, group, query: "", added: {} };
+  el("libSearch").value = "";
+  el("sheet").hidden = false;
+  document.body.classList.add("sheet-open");
+  renderLibrary();
+  el("libList").scrollTop = 0;
+}
+
+// Exercises you've logged lately, newest first
+function recentNames() {
+  const out = [];
+  for (const entry of state.log) for (const e of list(entry && entry.exercises)) {
+    if (out.length >= 15) return out;
+    if (e && !out.includes(e.name) && categoryOf(e.name) !== "Custom") out.push(e.name);
+  }
+  return out;
+}
+
+function closeLibrary() {
+  el("sheet").hidden = true;
+  document.body.classList.remove("sheet-open");
+}
+
+function setLibGroup(g) { lib.group = g; renderLibrary(); el("libList").scrollTop = 0; }
+
+function pickFromLibrary(name) {
+  const i = lib.day, day = state.plan[i];
+  if (lib.mode === "swap") {
+    const ex = findEx(i, lib.exId);
+    if (day.exercises.some(e => e.id !== ex.id && e.name === name)) { toast(name + " is already in " + day.name + "."); return; }
+    const old = ex.name;
+    ex.name = name;
+    ex.category = categoryOf(name);
+    const oldType = ex.type;
+    ex.type = defaultType(name);
+    if (ex.type === "time" && oldType !== "time") [ex.timeMin, ex.timeMax] = defaultTime(name);
+    if (day.session) delete day.session.sets[ex.id];
+    noteSplitChange(day, old, name);
+    closeLibrary();
+    save(); renderDungeons();
+    toast("Swapped " + old + " for " + name + ".");
+    return;
+  }
+  // Tapping something you just added takes it back out
+  if (lib.added[name]) {
+    const id = lib.added[name];
+    day.exercises = day.exercises.filter(e => e.id !== id);
+    if (day.session) delete day.session.sets[id];
+    delete lib.added[name];
+    noteSplitChange(day, name, null);
+    save(); renderDungeons(); renderLibrary();
+    toast("Removed " + name + ".");
+    return;
+  }
+  if (day.exercises.some(e => e.name === name)) { toast(name + " is already in " + day.name + "."); return; }
+  const ex = newExercise(name);
+  day.exercises.push(ex);
+  day.collapsed = false;
+  lib.added[name] = ex.id;
+  noteSplitChange(day, null, name);
+  save(); renderDungeons(); renderLibrary();
+  toast("Added " + name + ".");
+}
+
+// Drag to reorder (days, and exercises inside a day; works with touch and mouse)
+let drag = null;
+
+function dragStart(e, kind, i, k) {
+  if (e.button > 0 || drag) return;
+  e.preventDefault();
+  const container = kind === "day" ? el("days") : document.querySelector(`.day[data-day="${i}"] .ex-list`);
+  const items = [...container.children];
+  if (items.length < 2) return;
+  const from = kind === "day" ? i : k;
+  const rects = items.map(it => it.getBoundingClientRect());
+  drag = {
+    kind, i, from, to: from, items, el: items[from], pointerY: e.clientY,
+    tops: rects.map(r => r.top + scrollY), heights: rects.map(r => r.height),
+    startY: e.clientY + scrollY, raf: 0
+  };
+  drag.space = Math.max(0, drag.tops[1] - drag.tops[0] - drag.heights[0]);
+  drag.el.classList.add("dragging");
+  document.body.classList.add("is-dragging");
+  addEventListener("pointermove", dragMove, { passive: false });
+  addEventListener("pointerup", dragEnd);
+  addEventListener("pointercancel", dragEnd);
+  drag.raf = requestAnimationFrame(autoScroll);
+}
+
+function dragMove(e) {
+  if (!drag) return;
+  e.preventDefault();
+  drag.pointerY = e.clientY;
+  layoutDrag();
+}
+
+function layoutDrag() {
+  const d = drag;
+  const dy = d.pointerY + scrollY - d.startY;
+  d.el.style.transform = `translateY(${dy}px)`;
+  const center = d.tops[d.from] + d.heights[d.from] / 2 + dy;
+  d.to = d.items.filter((it, j) => j !== d.from && d.tops[j] + d.heights[j] / 2 < center).length;
+  const gap = d.heights[d.from] + d.space;
+  d.items.forEach((it, j) => {
+    if (j === d.from) return;
+    const shift = (d.from < j && j <= d.to) ? -gap : (d.to <= j && j < d.from) ? gap : 0;
+    it.style.transform = shift ? `translateY(${shift}px)` : "";
+  });
+}
+
+function autoScroll() {
+  if (!drag) return;
+  // Scroll when the finger is near the top, or just above the bottom bar
+  const y = drag.pointerY, top = 60, bottom = document.querySelector(".bottom").getBoundingClientRect().top - 30;
+  const speed = y < top ? -Math.min(20, Math.ceil((top - y) / 6)) : y > bottom ? Math.min(20, Math.ceil((y - bottom) / 6)) : 0;
+  if (speed) { scrollBy(0, speed); layoutDrag(); }
+  drag.raf = requestAnimationFrame(autoScroll);
+}
+
+function dragEnd() {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  cancelAnimationFrame(d.raf);
+  removeEventListener("pointermove", dragMove);
+  removeEventListener("pointerup", dragEnd);
+  removeEventListener("pointercancel", dragEnd);
+  document.body.classList.remove("is-dragging");
+  if (d.to !== d.from) {
+    const items = d.kind === "day" ? state.plan : state.plan[d.i].exercises;
+    const [moved] = items.splice(d.from, 1);
+    items.splice(d.to, 0, moved);
+    save();
+  }
+  renderDungeons();
+}
+
+// ---------- Combat ----------
+// Pure rules over the state: what a set is worth, how tough a monster is, and whether it is slain.
+// Volume is in the exercise's own unit: weight x reps if weight > 0, else reps, else seconds.
+function setVolume(type, set) {
+  const s = forType(type, set);
+  const w = num(s.weight), r = num(s.reps);
+  if (r > 0) return w > 0 ? w * r : r;
+  return parseTime(s.time) || 0;
+}
+
+// Health and damage round up the same way, so decimal weights can still match last time exactly
+function roundUp(v) { return Math.ceil(v - 1e-6) || 0; } // "|| 0": never -0
+
+// Easy days are passed over, or each light run would be 70% of the last one; if every session was light, the latest
+const baselineSession = name =>
+  fromLog(state.log, "baseline|" + name, () => findSession(name, state.log.filter(e => !e.light))) || lastSession(name);
+
+// That session's volume over the target sets; without history (or with history in another unit), the plan
+function monsterHealth(ex, light) {
+  const last = baselineSession(ex.name);
+  let total = last ? last.sets.slice(0, ex.sets).reduce((sum, s) => sum + setVolume(ex.type, s), 0) : 0;
+  if (!total) {
+    const w = num(ex.weight);
+    total = ex.sets * (ex.type === "time" ? ex.timeMin : ex.type === "weight" && w > 0 ? ex.repMax * w : ex.repMax);
+  }
+  return Math.max(1, roundUp(light ? total * 7 / 10 : total));
+}
+
+// Only ticked rows among the target sets deal damage, so adding sets can't buy a slay
+function monsterState(day, ex) {
+  const rows = rowsFor(day, ex);
+  const boss = day.exercises.length > 0 && day.exercises[day.exercises.length - 1].id === ex.id;
+  const omen = boss ? runOmen(day) : null;
+  let health = monsterHealth(ex, day.light);
+  if (omen && omen.bossHealth) health = Math.max(1, roundUp(health * omen.bossHealth));
+  const damage = roundUp(rows.slice(0, ex.sets).reduce((sum, s) => sum + (s.done ? setVolume(ex.type, s) : 0), 0));
+  return {
+    health, damage,
+    slain: damage >= health,
+    crits: sessionPRs(ex.name, rows.map(s => forType(ex.type, s))),
+    boss
+  };
+}
+
+// Each muscle group is a monster family; the adjective comes from the exercise name, so it never changes
+const MONSTER_FAMILIES = { push: "Brute", pull: "Wraith", legs: "Golem", core: "Serpent", cardio: "Hound", custom: "Shade" };
+const MONSTER_ADJECTIVES = {
+  Brute: ["Ashen", "Scarred", "Iron-Jawed", "Raging", "Hulking", "Blood-Horned", "Grim", "Cinder", "Savage", "Brazen", "Thick-Hided", "Ruinous", "Snarling", "Warborn"],
+  Wraith: ["Pale", "Hollow", "Whispering", "Mournful", "Drifting", "Frostbound", "Veiled", "Wailing", "Sorrowful", "Moonless", "Tattered", "Grave-Cold", "Restless", "Dim"],
+  Golem: ["Granite", "Mossbound", "Cracked", "Basalt", "Ancient", "Lumbering", "Rune-Carved", "Weathered", "Obsidian", "Quarried", "Immovable", "Slate", "Root-Bound", "Deep-Set"],
+  Serpent: ["Coiled", "Venomous", "Crimson", "Twisting", "Marsh", "Ember-Eyed", "Hissing", "Barbed", "Sunless", "Writhing", "Thorn-Scaled", "Lurking", "Black-Fanged", "Gorged"],
+  Hound: ["Swift", "Howling", "Tireless", "Ember-Pawed", "Feral", "Gaunt", "Bounding", "Ravenous", "Dusk", "Wild-Eyed", "Panting", "Relentless", "Cinder-Maned", "Prowling"],
+  Shade: ["Nameless", "Shifting", "Strange", "Murky", "Unbound", "Faceless", "Flickering", "Forgotten", "Silent", "Crooked", "Wandering", "Smoke-Wreathed", "Uncanny", "Starless"]
+};
+function monsterIdentity(ex) {
+  const family = MONSTER_FAMILIES[groupOf(ex.category)];
+  const adjectives = MONSTER_ADJECTIVES[family];
+  return { family, name: adjectives[fnv1a(ex.name) % adjectives.length] + " " + family };
+}
+
+// ---------- Progress ----------
+// Rewards, levels, stats and streak. XP, level, stats and streak come from the log; gold is paid once and kept.
+const XP = { set: 10, crit: 25, slay: 30, bossSlay: 45, clear: 50, fullClear: 50 };
+const GOLD = { slay: 5, clear: 20 };
+const STAT_OF = { push: "strength", pull: "grip", legs: "vitality", core: "endurance", cardio: "endurance" }; // none for custom
+const NO_GEAR = { xp: { strength: 1, grip: 1, vitality: 1, endurance: 1 }, gold: 1 };
+
+// What a set must be to count: ticked, with reps or a time
+function isLogged(type, set) { return set.done && hasData(forType(type, set)); }
+
+// What clearing this day's run pays. Call before the run is added to the log, which monsters compare against.
+// Set and crit XP use the gear bonus of the exercise's stat; slay and clear XP use the average of the four.
+function runRewards(day, mult = NO_GEAR, omen = null) {
+  let setXp = 0, bonusXp = 0, gold = GOLD.clear, crits = 0, slain = 0, lastSetXp = 0;
+  for (const ex of day.exercises) {
+    const m = monsterState(day, ex);
+    const stat = STAT_OF[groupOf(ex.category)];
+    const k = stat ? mult.xp[stat] : 1;
+    let last = 0;
+    rowsFor(day, ex).forEach((s, n) => {
+      if (!isLogged(ex.type, s)) return;
+      last = (XP.set + (m.crits[n] ? XP.crit : 0)) * k;
+      setXp += last;
+      if (m.crits[n]) crits++;
+    });
+    lastSetXp += last;
+    if (m.slain) {
+      slain++;
+      bonusXp += m.boss ? XP.bossSlay : XP.slay;
+      gold += GOLD.slay;
+    }
+  }
+  const fullClear = day.exercises.length > 0 && slain === day.exercises.length;
+  bonusXp += XP.clear + (fullClear ? XP.fullClear : 0);
+  const stats = Object.values(mult.xp);
+  const average = stats.reduce((a, b) => a + b, 0) / stats.length;
+  const paidGold = gold * mult.gold;
+  const extra = omen && omen.effect
+    ? omen.effect({ gold: paidGold, lastSetXp, crits, slain, fullClear, swiftRests: (day.session && day.session.swiftRests) || 0 })
+    : {};
+  return {
+    xp: Math.round(setXp + bonusXp * average + (extra.xp || 0)), gold: Math.round(paidGold + (extra.gold || 0)),
+    crits, slain, fullClear
+  };
+}
+
+// The exercises of a run as they go into the log: only logged sets, with the combat result
+function loggedExercises(day) {
+  const exercises = [];
+  for (const ex of day.exercises) {
+    const m = monsterState(day, ex);
+    const sets = rowsFor(day, ex)
+      .map((s, n) => isLogged(ex.type, s) && { ...forType(ex.type, s), pr: m.crits[n] })
+      .filter(Boolean)
+      .map(s => ({ weight: String(s.weight).trim(), reps: String(s.reps).trim(), time: String(s.time).trim(), pr: s.pr }));
+    if (sets.length) exercises.push({
+      name: ex.name, type: ex.type, sets, notes: ex.notes, category: ex.category,
+      damage: m.damage, health: m.health, slain: m.slain, boss: m.boss
+    });
+  }
+  return exercises;
+}
+
+// Finishes the run: writes it to the log, pays the gold and shows the results
+function clearDungeon(dayIndex) {
+  const day = state.plan[dayIndex];
+  ensureWeek(new Date());
+  const exercises = loggedExercises(day);
+  if (!exercises.length) { toast("Tick at least one set (\u2713) before clearing the dungeon."); return; }
+  const rewards = runRewards(day, gearMultipliers(state), runOmen(day));
+  const before = computeProgress(state), levelFrom = before.level, acts = lootActs(before);
+  const items = Array.from({ length: lootRolls(rewards) }, () => makeItem(rollRarity(rewards.crits, acts, false)));
+  state.log.unshift({
+    id: uid(), date: new Date().toISOString(), day: day.name, dungeon: dungeonName(day), light: day.light, imported: false,
+    exercises, xp: rewards.xp, gold: rewards.gold, crits: rewards.crits, loot: items.map(i => i.id)
+  });
+  logChanged();
+  state.gold += rewards.gold;
+  const loot = addLoot(items);
+  day.session = null;
+  day.light = false; // a per-run choice; the entry above keeps it
+  if (day.split) state.splits.next = day.split % 3 + 1;
+  const bounties = payBounties();
+  loot.kept.push(...bounties.loot.kept);
+  loot.salvaged.push(...bounties.loot.salvaged);
+  loot.goldGained += bounties.loot.goldGained;
+  results = { ...rewards, dungeon: dungeonName(day), monsters: day.exercises.length, levelFrom, loot, bounties: bounties.messages, flipped: new Set() };
+  // Where every bounty stands now, for the results screen
+  results.quests = state.quests.bounties.map(b => {
+    const n = b.paid ? b.target : Math.min(b.progress, b.target);
+    return { name: bountyName(b), count: bountyCount(b, n), done: n >= b.target };
+  });
+  runDayId = state.settings.openRun = null;
+  save(); renderDungeons();
+  window.scrollTo(0, 0);
+}
+
+function levelFromXp(xp) {
+  let level = 1, into = Math.max(0, xp), need = 100;
+  while (into >= need) {
+    into -= need;
+    level++;
+    need = 100 + 50 * (level - 1);
+  }
+  return { level, into, need };
+}
+
+// Local Monday 00:00 of the week the date is in
+function weekStartOf(date) {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  d.setHours(0, 0, 0, 0); // where clocks jump at midnight, the date change can move the hour
+  return d;
+}
+
+// Weeks in a row with 3+ workouts, ending this week or (if this one isn't there yet) last week
+function workoutsPerWeek(log) {
+  const perWeek = new Map();
+  for (const entry of log) {
+    const week = weekStartOf(entry.date).getTime();
+    perWeek.set(week, (perWeek.get(week) || 0) + 1);
+  }
+  return perWeek;
+}
+
+function weekStreak(log, now) {
+  const perWeek = fromLog(log, "perWeek", () => workoutsPerWeek(log));
+  const before = week => weekStartOf(new Date(week.getTime() - 1));
+  const full = week => perWeek.get(week.getTime()) >= 3;
+  let week = weekStartOf(now), streak = 0;
+  if (!full(week)) week = before(week);
+  for (; full(week); week = before(week)) streak++;
+  return streak;
+}
+
+// The longest run of 3+ workout weeks there has ever been
+function bestStreak(log) {
+  const full = [...workoutsPerWeek(log)].filter(([, n]) => n >= 3).map(([week]) => week).sort((a, b) => a - b);
+  let best = 0, run = 0;
+  full.forEach((week, k) => {
+    run = k && Math.round((week - full[k - 1]) / (7 * DAY_MS)) === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+  });
+  return best;
+}
+
+function computeProgress(state, now = new Date()) {
+  const t = fromLog(state.log, "totals", () => logTotals(state.log));
+  const xp = state.bonusXp + t.xp;
+  return { xp, ...levelFromXp(xp), stats: { ...t.stats }, workouts: state.log.length, sets: t.sets, crits: t.crits,
+    streak: weekStreak(state.log, now), bestStreak: t.bestStreak, weekStart: weekStartOf(now) };
+}
+
+function logTotals(log) {
+  const stats = { strength: 0, grip: 0, vitality: 0, endurance: 0 };
+  let xp = 0, sets = 0, crits = 0;
+  for (const entry of log) {
+    xp += entry.xp || 0;
+    for (const ex of entry.exercises) {
+      const logged = ex.sets.filter(hasData);
+      const stat = STAT_OF[groupOf(ex.category || categoryOf(ex.name))];
+      if (stat) stats[stat] += logged.length;
+      sets += logged.length;
+      crits += logged.filter(s => s.pr).length;
+    }
+  }
+  return { xp, stats, sets, crits, bestStreak: bestStreak(log) };
+}
+
+// Fixing a mistake: what comes from the log is recomputed, what was already paid (gold, loot, bonus XP) stays
+function deleteEntry(id) {
+  if (!confirm("Delete this workout from the Chronicle?")) return;
+  state.log = state.log.filter(e => e.id !== id);
+  logChanged();
+  save(); renderAll();
+}
+
+// ---------- Loot ----------
+// Rules only; every roll goes through rng().
+const INVENTORY_SIZE = 40;
+const CHEST_PRICE = 150;
+const SALVAGE_GOLD = { common: 5, magic: 15, rare: 40, legendary: 100 };
+const GEAR_XP_CAP = 25; // percent, all stats together
+
+const LOOT_PREFIXES = ["Grim", "Ashen", "Rusted", "Gilded", "Hollow", "Tireless", "Scarred", "Emberforged", "Frostbitten",
+  "Stubborn", "Weathered", "Sworn", "Moonlit", "Ragged", "Ironbound", "Solemn"];
+const LOOT_BASES = {
+  weapon: ["Maul", "Cleaver", "War Pick", "Falchion", "Flail", "Halberd", "Hatchet", "Cudgel", "Glaive", "Sabre", "Morningstar"],
+  helm: ["Casque", "Hood", "Sallet", "Coif", "Barbute", "Circlet", "War Mask", "Skullcap", "Bascinet", "Cowl"],
+  chest: ["Hauberk", "Cuirass", "Jerkin", "Brigandine", "Surcoat", "Gambeson", "Breastplate", "Harness", "Vestment", "Lamellar"],
+  gloves: ["Gauntlets", "Wraps", "Grips", "Mitts", "Vambraces", "Handguards", "Knuckles", "Bracers", "Gloves", "Claws"],
+  boots: ["Greaves", "Treads", "Sabatons", "Sandals", "Stompers", "Waders", "Boots", "Footwraps", "Striders", "Clogs"],
+  amulet: ["Talisman", "Pendant", "Torc", "Locket", "Medallion", "Charm", "Choker", "Reliquary", "Ward", "Keepsake"],
+  ring: ["Band", "Signet", "Loop", "Seal", "Coil", "Knot", "Hoop", "Circle", "Spiral", "Thimble"]
+};
+const LOOT_SUFFIXES = ["of the Mule", "of the Dawn Shift", "of Last Reps", "of the Iron Oath", "of the Long Climb",
+  "of Chalk and Ash", "of the Stubborn Ox", "of the Deep Breath", "of the Cold Forge", "of Early Mornings",
+  "of the Heavy Door", "of the Second Wind", "of the Quiet Vow", "of Sore Tomorrows"];
+
+const pick = values => values[Math.floor(rng() * values.length)];
+const rollBetween = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
+
+function lootRolls(rewards) { return 1 + (rewards.fullClear ? 1 : 0) + (rewards.crits > 0 ? 1 : 0); }
+
+// Crits (up to +10) and finished campaign acts move weight from common to rare
+function rollRarity(crits, act, forceMagic) {
+  const shift = Math.min(60, Math.min(10, 2 * crits) + 2 * act);
+  const roll = rng() * 100;
+  const common = 60 - shift;
+  const rarity = roll < common ? "common" : roll < common + 28 ? "magic" : roll < 98 ? "rare" : "legendary";
+  return forceMagic && rarity === "common" ? "magic" : rarity;
+}
+
+function makeItem(rarity) { return makeSlotItem(pick(SLOTS), rarity); }
+
+function makeSlotItem(slot, rarity) {
+  const name = `${pick(LOOT_PREFIXES)} ${pick(LOOT_BASES[slot])} ${pick(LOOT_SUFFIXES)}`;
+  // One bonus per tier above common
+  const bonuses = Array.from({ length: RARITIES.indexOf(rarity) }, () => {
+    const stat = pick([...STATS, "gold"]);
+    return stat === "gold" ? { kind: "gold", pct: rollBetween(5, 10) } : { kind: "xp", stat, pct: rollBetween(3, 8) };
+  });
+  return { id: uid(), slot, rarity, name, bonuses, found: new Date().toISOString() };
+}
+
+const isEquipped = item => state.equipped[item.slot] === item.id;
+
+// Reward multipliers from what's equipped. Over the XP cap, every stat is scaled down evenly.
+function gearMultipliers(state) {
+  const xp = { strength: 0, grip: 0, vitality: 0, endurance: 0 };
+  let gold = 0;
+  for (const item of state.inventory) {
+    if (state.equipped[item.slot] !== item.id) continue;
+    for (const b of item.bonuses) {
+      if (b.kind === "gold") gold += b.pct;
+      else xp[b.stat] += b.pct;
+    }
+  }
+  const total = STATS.reduce((sum, s) => sum + xp[s], 0);
+  const scale = total > GEAR_XP_CAP ? GEAR_XP_CAP / total : 1;
+  return { xp: Object.fromEntries(STATS.map(s => [s, 1 + xp[s] * scale / 100])), gold: 1 + gold / 100 };
+}
+
+// Puts items in the inventory; what doesn't fit is salvaged for gold. The caller saves.
+function addLoot(items) {
+  const kept = [], salvaged = [];
+  let goldGained = 0;
+  for (const item of items) {
+    if (state.inventory.length < INVENTORY_SIZE) {
+      state.inventory.push(item);
+      kept.push(item);
+    } else {
+      salvaged.push(item);
+      goldGained += SALVAGE_GOLD[item.rarity];
+    }
+  }
+  state.gold += goldGained;
+  return { kept, salvaged, goldGained };
+}
+
+// Which item's details are open on the Hero screen, and where it was tapped ("slot" or "bag")
+let heroPick = null;
+
+function equip(itemId) {
+  const item = state.inventory.find(i => i.id === itemId);
+  if (!item) return;
+  state.equipped[item.slot] = item.id;
+  save(); renderHero();
+}
+
+function salvage(itemId) {
+  const item = state.inventory.find(i => i.id === itemId);
+  if (!item) return;
+  if ((item.rarity === "rare" || item.rarity === "legendary" || isEquipped(item)) &&
+    !confirm("Salvage " + item.name + " for " + SALVAGE_GOLD[item.rarity] + " gold?")) return;
+  if (isEquipped(item)) state.equipped[item.slot] = null;
+  state.inventory = state.inventory.filter(i => i !== item);
+  state.gold += SALVAGE_GOLD[item.rarity];
+  heroPick = null;
+  save(); renderHero(); renderHeroStrip();
+  toast("Salvaged for " + SALVAGE_GOLD[item.rarity] + " gold.");
+}
+
+function buyChest() {
+  if (state.gold < CHEST_PRICE) { toast(`A Mystery Chest costs ${CHEST_PRICE} gold.`); return; }
+  // Buying into a full pack would only turn the gold into less gold
+  if (state.inventory.length >= INVENTORY_SIZE) { toast("Your pack is full. Salvage something first."); return; }
+  const item = makeItem(rollRarity(0, lootActs(computeProgress(state)), true));
+  state.gold -= CHEST_PRICE;
+  addLoot([item]);
+  heroPick = { id: item.id, from: "bag" };
+  save(); renderHero(); renderHeroStrip();
+  toast("You found " + item.name + "!");
+  document.querySelector(".item-detail").scrollIntoView({ block: "nearest" });
+}
+
+// ---------- Quests ----------
+// Weekly bounties, a daily omen per dungeon and the five-act campaign. Every roll goes through rng().
+const BOUNTY_GOLD = 30, BOUNTY_XP = 100, DUNGEONS_XP = 150, DUNGEONS_BONUS_XP = 100, REROLL_PRICE = 50;
+const BOUNTY_TARGETS = { slay: 2, crit: 1, hold: 180, sets: 40 };
+
+const newBounty = (kind, target, group) =>
+  ({ id: uid(), kind, ...(group && { group }), target, progress: 0, done: false, paid: false, rerolled: false, bonusPaid: false });
+
+// Holds are planks, hangs and the like: timed cardio would clear the bounty in one go
+const isHold = e => e.type === "time" && groupOf(e.category || categoryOf(e.name)) !== "cardio";
+
+// Bounties that fit the plan and aren't the same as one already there
+function bountyPool(taken) {
+  const exercises = state.plan.flatMap(d => d.exercises);
+  if (!exercises.length) return [];
+  const groups = [...new Set(exercises.map(e => groupOf(e.category)))].filter(g => g !== "custom");
+  const pool = groups.flatMap(g => [["slay", g], ["crit", g]]).concat([["sets"]], exercises.some(isHold) ? [["hold"]] : []);
+  return pool.filter(([kind, group]) => !taken.some(b => b.kind === kind && b.group === group));
+}
+
+function drawBounty(taken) {
+  const pool = bountyPool(taken);
+  if (!pool.length) return null;
+  const [kind, group] = pick(pool);
+  return newBounty(kind, BOUNTY_TARGETS[kind], group);
+}
+
+// The time zone is part of the key: it decides which week an entry falls in
+const weekEntries = weekStart => fromLog(state.log, "week|" + weekStart + "|" + new Date().getTimezoneOffset(),
+  () => state.log.filter(e => localDay(weekStartOf(e.date)) === weekStart));
+
+// Misses in a row of the dungeon count, from the stored week up to the one before `week`
+function missedWeeks(week) {
+  const q = state.quests;
+  const dungeons = q.bounties.find(b => b.kind === "dungeons");
+  const gap = Math.round((parseDay(week) - parseDay(q.weekStart)) / (7 * DAY_MS));
+  let missed = q.missedDungeonWeeks;
+  for (let n = 0; n < Math.min(gap, 52); n++) {
+    const start = parseDay(q.weekStart);
+    start.setDate(start.getDate() + 7 * n);
+    const target = n === 0 && dungeons ? dungeons.target : missed >= 2 ? 2 : 3;
+    const met = (n === 0 && dungeons && dungeons.paid) || weekEntries(localDay(start)).length >= target;
+    missed = met ? 0 : missed + 1;
+  }
+  return missed;
+}
+
+// Rolls the bounties on a new week (local Monday). Returns whether anything changed.
+function ensureWeek(now) {
+  const q = state.quests, week = localDay(weekStartOf(now));
+  let changed = false;
+  // A clock or time zone change can go back a week: keep the newer bounties, or they could be paid again
+  if (week < q.weekStart) return false;
+  if (q.weekStart !== week) {
+    if (q.weekStart) q.missedDungeonWeeks = missedWeeks(week);
+    q.weekStart = week;
+    q.bounties = [];
+    changed = true;
+  }
+  if (!q.bounties.some(b => b.kind === "dungeons")) {
+    q.bounties.unshift(newBounty("dungeons", q.missedDungeonWeeks >= 2 ? 2 : 3));
+    changed = true;
+  }
+  // An empty plan leaves places open; they are filled once there are exercises to fit
+  while (q.bounties.length < 3) {
+    const bounty = drawBounty(q.bounties);
+    if (!bounty) break;
+    q.bounties.push(bounty);
+    changed = true;
+  }
+  if (changed) save();
+  return changed;
+}
+
+function bountyProgress(bounty, entries) {
+  if (bounty.kind === "dungeons") return entries.length;
+  let total = 0;
+  for (const entry of entries) for (const ex of entry.exercises) {
+    const sets = ex.sets.filter(hasData);
+    const inGroup = groupOf(ex.category || categoryOf(ex.name)) === bounty.group;
+    if (bounty.kind === "slay") total += inGroup && ex.slain ? 1 : 0;
+    else if (bounty.kind === "crit") total += inGroup ? sets.filter(s => s.pr).length : 0;
+    else if (bounty.kind === "hold") total += isHold(ex) ? sets.reduce((sum, s) => sum + (parseTime(s.time) || 0), 0) : 0;
+    else total += sets.length;
+  }
+  return total;
+}
+
+// This week's log, plus the sets ticked in runs that aren't cleared yet
+function liveEntries(now = new Date()) {
+  const week = localDay(weekStartOf(now));
+  const running = state.plan.filter(d => d.session &&
+    (now - new Date(d.session.started) < DAY_MS || localDay(weekStartOf(d.session.started)) === week));
+  return weekEntries(week).concat(running.map(d => ({ exercises: loggedExercises(d) })));
+}
+
+// Ticked sets count straight away, but a dungeon only counts once it's cleared
+function liveProgress(bounty, entries = liveEntries()) {
+  return bountyProgress(bounty, bounty.kind === "dungeons" ? weekEntries(localDay(weekStartOf(new Date()))) : entries);
+}
+
+// Where each bounty stands, by id, capped at the target. Reads only.
+function bountyCounts() {
+  const entries = liveEntries();
+  return Object.fromEntries(state.quests.bounties.map(b => [b.id, b.paid ? b.target : Math.min(liveProgress(b, entries), b.target)]));
+}
+
+// Brings the stored progress up to date; returns it by bounty id, capped at the target
+function updateBounties() {
+  const entries = liveEntries();
+  return Object.fromEntries(state.quests.bounties.map(b => {
+    b.progress = liveProgress(b, entries);
+    b.done = b.paid || b.progress >= b.target;
+    return [b.id, b.paid ? b.target : Math.min(b.progress, b.target)];
+  }));
+}
+
+const groupWord = g => g === "legs" ? "leg" : g;
+function bountyName(b) {
+  return {
+    dungeons: "Clear dungeons",
+    slay: `Slay ${groupWord(b.group)} monsters`,
+    crit: `Crit on ${groupWord(b.group)} exercises`,
+    hold: "Hold timed exercises",
+    sets: "Tick sets"
+  }[b.kind];
+}
+const bountyCount = (b, n) => b.kind === "hold" ? fmtDur(n) + "/" + fmtDur(b.target) : n + "/" + b.target;
+
+// The banner for the first bounty a tick has moved on; group bounties come before the catch-all set count,
+// which moves on every tick and so only speaks up at each ten and when it's done
+function bountyNews(before, after) {
+  const b = state.quests.bounties
+    .filter(x => after[x.id] > before[x.id] && (x.kind !== "sets" || after[x.id] % 10 === 0 || after[x.id] >= x.target))
+    .sort((x, y) => (x.kind === "sets") - (y.kind === "sets"))[0];
+  return b ? `Bounty ${bountyCount(b, after[b.id])} \u00b7 ${bountyName(b)}` : "";
+}
+
+// Pays what the log says is newly done. Returns lines for the results screen and the loot.
+function payBounties(now = new Date()) {
+  const messages = [], items = [];
+  const entries = weekEntries(localDay(weekStartOf(now)));
+  const acts = lootActs(computeProgress(state, now));
+  for (const b of state.quests.bounties) {
+    b.progress = bountyProgress(b, entries);
+    b.done = b.paid || b.progress >= b.target;
+    if (b.done && !b.paid) {
+      const xp = b.kind === "dungeons" ? DUNGEONS_XP : BOUNTY_XP;
+      b.paid = true;
+      state.bonusXp += xp;
+      state.gold += BOUNTY_GOLD;
+      items.push(makeItem(rollRarity(0, acts, true)));
+      messages.push(`Bounty complete: ${bountyName(b)} (+${xp} XP, +${BOUNTY_GOLD} gold)`);
+    }
+    if (b.kind === "dungeons" && b.paid && !b.bonusPaid && b.progress > b.target) {
+      b.bonusPaid = true;
+      state.bonusXp += DUNGEONS_BONUS_XP;
+      messages.push(`Bounty bonus: one dungeon over the target (+${DUNGEONS_BONUS_XP} XP)`);
+    }
+  }
+  const loot = addLoot(items);
+  save();
+  return { messages, loot };
+}
+
+// Done but not yet paid: the reward is waiting for the dungeon to be cleared
+const bountyFinished = (b, entries) => b.paid || liveProgress(b, entries) >= b.target;
+
+function rerollBounty(id) {
+  const all = state.quests.bounties, at = all.findIndex(b => b.id === id), old = all[at];
+  if (!old || old.kind === "dungeons" || old.rerolled || bountyFinished(old)) return;
+  if (state.gold < REROLL_PRICE) { toast(`A reroll costs ${REROLL_PRICE} gold.`); return; }
+  const bounty = drawBounty(all);
+  if (!bounty) { toast("No other bounty fits your plan."); return; }
+  state.gold -= REROLL_PRICE;
+  all[at] = { ...bounty, rerolled: true };
+  save(); renderQuests(); renderHeroStrip();
+}
+
+// Omens only ever add. An effect gets the run's totals and returns extra XP or gold.
+const OMENS = [
+  { id: "blood-moon", name: "Blood Moon", text: "+50% XP on the last set of each exercise", effect: run => ({ xp: run.lastSetXp * .5 }) },
+  { id: "weakness", name: "Weakness", text: "The boss has half its health", bossHealth: .5, effect: () => ({}) },
+  { id: "swift", name: "Swift", text: "+2 gold for each rest started within 10 s", effect: run => ({ gold: 2 * run.swiftRests }) },
+  { id: "greed", name: "Greed", text: "+50% gold", effect: run => ({ gold: run.gold * .5 }) },
+  { id: "keen-edge", name: "Keen Edge", text: "+15 XP for every crit", effect: run => ({ xp: 15 * run.crits }) },
+  { id: "grave-tide", name: "Grave Tide", text: "+15 XP for every monster slain", effect: run => ({ xp: 15 * run.slain }) },
+  { id: "last-lantern", name: "Last Lantern", text: "+60 XP for a full clear", effect: run => ({ xp: run.fullClear ? 60 : 0 }) }
+];
+const NO_OMEN = { id: "none", name: "", text: "", effect: () => ({}) };
+
+// Fixed for a day and a date. Each date steps 1 to 6 places on from the one before, by a hash of both,
+// so it's never the same two days in a row and a weekday doesn't keep its omen.
+const OMEN_EPOCH = 20000; // days since 1970 where the walk starts (late 2024)
+function omenFor(day, dateStr) {
+  const last = Math.round(Date.parse(dateStr) / DAY_MS) || 0;
+  let at = fnv1a(String(day.id)) % OMENS.length;
+  for (let n = OMEN_EPOCH; n <= last; n++) {
+    at = (at + 1 + (fnv1a(day.id + "|" + n) >>> 16) % (OMENS.length - 1)) % OMENS.length;
+  }
+  return OMENS[at];
+}
+
+// A run keeps the omen it started under
+function runOmen(day) {
+  const s = day.session;
+  return (s && OMENS.find(o => o.id === s.omen)) ||
+    omenFor(day, s && !isNaN(new Date(s.started)) ? localDay(s.started) : todayStr());
+}
+
+// goal(progress, times) -> [have, need]; `times` doubles the milestone for each Descent rank
+const CAMPAIGN = [
+  { name: "The Sunken Barrow", boss: "The Barrow King", goal: (p, times = 1) => [p.workouts, 8 * times] },
+  { name: "The Weeping Halls", boss: "The Mourning Abbess", goal: (p, times = 1) => [p.sets, 150 * times] },
+  { name: "The Ember Forge", boss: "The Slag Tyrant", goal: (p, times = 1) => [p.crits, 10 * times] },
+  // A streak that was reached stays reached; until then the bar follows the current one
+  { name: "The Hollow Spire", boss: "The Pale Watcher", goal: (p, times = 1) => [p.bestStreak >= 4 * times ? p.bestStreak : p.streak, 4 * times] },
+  {
+    name: "The Throne Below", boss: "The Sleeper Beneath",
+    goal: (p, times = 1) => {
+      const workouts = [p.workouts, 60 * times], crits = [p.crits, 25 * times];
+      return workouts[0] / workouts[1] <= crits[0] / crits[1] ? workouts : crits;
+    }
+  }
+];
+
+// Better loot for each act beaten; Descent ranks don't stack it
+const lootActs = progress => Math.min(CAMPAIGN.length, campaignState(progress).done);
+
+// The first act not yet beaten. `done` is how many acts have been beaten, over all Descent ranks.
+function campaignState(progress) {
+  for (let done = 0; ; done++) {
+    const act = done % CAMPAIGN.length, descent = Math.floor(done / CAMPAIGN.length);
+    const [have, need] = CAMPAIGN[act].goal(progress, 2 ** descent);
+    if (!(have >= need)) return { act, descent, have, need, done };
+  }
+}
+
+// ---------- Splits ----------
+// The 3-day split. A day is a list of slots; each week every slot gets one exercise. Free weights and
+// bodyweight (`free`) come first, machines and cables only when no free option is left.
+const splitSlot = (id, label, sets, repMin, repMax, free, machine = [], extra = {}) =>
+  ({ id, label, sets, repMin, repMax, free, machine, ...extra });
+const mainSlot = name => splitSlot("main", "Main lift", 3, 6, 10, [], [], { fixed: name, note: "Rest 2 min" });
+const coreSlot = (free, machine) => splitSlot("core", "Core", 2, 10, 15, free, machine, { timeMin: 30, timeMax: 60 });
+const cardioSlot = () => splitSlot("cardio", "Cardio", 1, 8, 12, ["Jump Rope", "Battle Ropes", "Burpees"],
+  ["Incline Walk", "Rowing Machine", "Stationary Bike", "Stair Climber", "Elliptical"], { timeMin: 600, timeMax: 720, forceTime: true });
+const INTERVAL_EXERCISES = ["Jump Rope", "Battle Ropes", "Burpees"];
+const INTERVAL_NOTE = "Intervals: 40 s on, 20 s off";
+
+const SPLITS = [
+  { day: 1, name: "Day 1 \u00b7 Push + Core", slots: [
+    mainSlot("Bench Press"),
+    splitSlot("shoulders", "Shoulder press", 3, 8, 10,
+      ["Overhead Press", "Dumbbell Shoulder Press", "Arnold Press", "Push Press", "Seated Barbell Press"],
+      ["Machine Shoulder Press"]),
+    splitSlot("chest2", "Chest accessory", 3, 8, 12,
+      ["Incline Dumbbell Press", "Incline Bench Press", "Dumbbell Press", "Decline Dumbbell Press", "Landmine Press", "Push-Ups"],
+      ["Machine Chest Press", "Smith Machine Bench Press"]),
+    splitSlot("delts", "Side delts", 3, 12, 15,
+      ["Lateral Raise", "Upright Row", "Front Raise", "Plate Front Raise"],
+      ["Cable Lateral Raise", "Machine Lateral Raise"]),
+    splitSlot("triceps", "Triceps", 3, 10, 15,
+      ["Skull Crushers", "Dumbbell Skull Crushers", "Overhead Tricep Extension", "Close-Grip Bench Press", "Kickbacks", "Diamond Push-Ups", "Dips (Triceps)", "JM Press"],
+      ["Tricep Pushdown", "Rope Pushdown", "Cable Overhead Extension"]),
+    coreSlot(["Plank", "Side Plank", "Hollow Body Hold", "Dead Bug", "Russian Twist"], []),
+    cardioSlot()
+  ] },
+  { day: 2, name: "Day 2 \u00b7 Pull + Core", slots: [
+    mainSlot("Barbell Row"),
+    splitSlot("vertical", "Vertical pull", 3, 8, 12,
+      ["Pull-Ups", "Chin-Ups", "Neutral-Grip Pull-Ups"],
+      ["Lat Pulldown", "Close-Grip Lat Pulldown", "Assisted Pull-Ups"]),
+    splitSlot("row2", "Row accessory", 3, 10, 12,
+      ["Dumbbell Row", "Chest-Supported Row", "Meadows Row", "T-Bar Row", "Inverted Row", "Pendlay Row"],
+      ["Seated Cable Row", "Machine Row"]),
+    splitSlot("rear", "Rear delts / traps", 3, 12, 15,
+      ["Reverse Fly", "Dumbbell Shrugs", "Barbell Shrugs", "Farmer's Carry"],
+      ["Face Pulls", "Reverse Pec Deck", "Cable Rear Delt Fly"]),
+    splitSlot("biceps", "Biceps", 3, 10, 12,
+      ["Barbell Curl", "EZ-Bar Curl", "Dumbbell Curl", "Alternating Dumbbell Curl", "Hammer Curl", "Incline Dumbbell Curl", "Concentration Curl", "Spider Curl", "Reverse Curl", "Preacher Curl"],
+      ["Cable Curl", "Bayesian Cable Curl"]),
+    coreSlot(["Hanging Leg Raise", "Hanging Knee Raise", "Lying Leg Raise", "V-Ups", "Sit-Ups", "Bicycle Crunch", "Ab Wheel"],
+      ["Cable Crunch", "Pallof Press", "Cable Woodchopper"]),
+    cardioSlot()
+  ] },
+  { day: 3, name: "Day 3 \u00b7 Legs + Core", slots: [
+    mainSlot("Squat"),
+    splitSlot("hinge", "Hinge", 3, 8, 10,
+      ["Romanian Deadlift", "Stiff-Leg Deadlift", "Single-Leg Romanian Deadlift", "Sumo Deadlift", "Good Mornings"]),
+    splitSlot("single", "Single leg", 2, 10, 12,
+      ["Walking Lunges", "Reverse Lunges", "Lunges", "Bulgarian Split Squat", "Step-Ups", "Goblet Squat"],
+      ["Leg Press", "Hack Squat"], { note: "Reps per leg" }),
+    splitSlot("posterior", "Hamstrings / glutes", 3, 10, 12,
+      ["Hip Thrust", "Glute Bridge", "Nordic Curl", "Kettlebell Swing"],
+      ["Lying Leg Curl", "Seated Leg Curl", "Cable Pull-Through"]),
+    splitSlot("calves", "Calves", 3, 12, 15,
+      ["Standing Calf Raise", "Single-Leg Calf Raise", "Tibialis Raise"],
+      ["Seated Calf Raise", "Leg Press Calf Raise"]),
+    coreSlot(["Dead Bug", "Bird Dog", "Side Plank", "Plank", "Hollow Body Hold", "Mountain Climbers", "Copenhagen Plank"], []),
+    cardioSlot()
+  ] }
+];
+
+// Its own generator, not rng(): a week's picks must come out the same every time
+function splitRng(weekStart, day, rerolls) { return mulberry32(fnv1a(`${weekStart}|${day}|${rerolls}`)); }
+
+// `avoid` lists names per slot id to leave out while there is anything else; `keep` has names per slot id
+// that stay as they are
+function pickSplit(day, weekStart, rerolls, avoid = {}, keep = {}) {
+  const roll = splitRng(weekStart, day, rerolls), picks = {}, used = new Set(Object.values(keep));
+  for (const s of SPLITS[day - 1].slots) {
+    let name = keep[s.id] || s.fixed;
+    if (!name) {
+      const skip = avoid[s.id] || [];
+      const unused = pool => pool.filter(n => !used.has(n));
+      const fresh = pool => unused(pool).filter(n => !skip.includes(n));
+      const pool = [fresh(s.free), fresh(s.machine), unused(s.free), unused(s.machine)].find(p => p.length) || s.free;
+      name = pool[Math.floor(roll() * pool.length)];
+    }
+    picks[s.id] = name;
+    used.add(name);
+  }
+  return picks;
+}
+
+// The plan exercises for a day's picks, one per slot that hasn't been removed
+function splitExercises(day, picks, removed = []) {
+  return SPLITS[day - 1].slots.filter(s => !removed.includes(s.id)).map(s => {
+    const name = picks[s.id];
+    return cleanPlanExercise({
+      name, sets: s.sets, repMin: s.repMin, repMax: s.repMax, timeMin: s.timeMin, timeMax: s.timeMax,
+      type: s.forceTime && (s.free.includes(name) || s.machine.includes(name)) ? "time" : defaultType(name),
+      notes: s.id === "cardio" && INTERVAL_EXERCISES.includes(name) ? INTERVAL_NOTE : s.note
+    });
+  });
+}
+
+// What this week's picks for a day are (local Monday), without storing anything
+function peekSplitDay(day, now = new Date()) {
+  const week = localDay(weekStartOf(now)), old = state.splits.days[day];
+  const same = !!old && old.weekStart === week;
+  const last = !old || same ? state.splits.lastWeek[day] : old.picks;
+  if (!same) return { entry: { weekStart: week, rerolls: 0, picks: pickSplit(day, week, 0, avoidPicks(last)) }, last, changed: true };
+  // Imported picks can be missing a slot or name something that isn't in it; only those are drawn again.
+  // The user's own swaps stay, whatever they are.
+  const keep = {};
+  for (const s of SPLITS[day - 1].slots) {
+    const name = old.picks[s.id];
+    if (name && ((old.mine || []).includes(s.id) || (s.fixed ? name === s.fixed : s.free.includes(name) || s.machine.includes(name)))) keep[s.id] = name;
+  }
+  if (Object.keys(keep).length === SPLITS[day - 1].slots.length) return { entry: old, last, changed: false };
+  return { entry: { ...old, picks: pickSplit(day, week, old.rerolls, avoidPicks(last), keep) }, last, changed: true };
+}
+
+// The day's picks for this week, generated and saved the first time they're asked for
+function ensureSplitDay(day, now = new Date()) {
+  const { entry, last, changed } = peekSplitDay(day, now);
+  if (changed) {
+    state.splits.lastWeek[day] = last;
+    state.splits.days[day] = entry;
+    save();
+  }
+  return entry.picks;
+}
+
+// Draws the rotating slots again, leaving out what's there now and last week's. The main lift stays
+// as the user has it (swapped or removed).
+function rerollSplitDay(day) {
+  ensureSplitDay(day);
+  const entry = state.splits.days[day];
+  const mainOnly = key => (entry[key] || []).filter(id => id === "main");
+  const mine = mainOnly("mine"), removed = mainOnly("removed");
+  entry.rerolls++;
+  entry.picks = pickSplit(day, entry.weekStart, entry.rerolls, avoidPicks(state.splits.lastWeek[day], entry.picks),
+    mine.length ? { main: entry.picks.main } : {});
+  delete entry.mine;
+  delete entry.removed;
+  if (mine.length) entry.mine = mine;
+  if (removed.length) entry.removed = removed;
+  save();
+  return entry.picks;
+}
+
+// What a split dungeon is filled from. While this stays the same, the dungeon is the user's to edit.
+function splitFill(day) {
+  const e = state.splits.days[day], ids = SPLITS[day - 1].slots.map(s => s.id);
+  return JSON.stringify([e.weekStart, e.rerolls, ids.map(id => e.picks[id]), ids.filter(id => (e.removed || []).includes(id))]);
+}
+
+// Keeps this week's picks in step with a change made by hand in a split dungeon, so that Start doesn't undo it:
+// `from` swapped for `to`, taken out (`to` null), or put back (`from` null). The caller saves.
+function noteSplitChange(planDay, from, to) {
+  const entry = planDay.split && state.splits.days[planDay.split];
+  if (!entry || entry.weekStart !== localDay(weekStartOf(new Date()))) return;
+  const removed = entry.removed || [];
+  const slot = SPLITS[planDay.split - 1].slots.find(s =>
+    entry.picks[s.id] === (from || to) && removed.includes(s.id) === !from);
+  if (!slot) return;
+  const current = planDay.filled === splitFill(planDay.split);   // the dungeon already shows this change
+  if (!from) entry.removed = removed.filter(id => id !== slot.id);
+  else if (!to) entry.removed = [...removed, slot.id];
+  else {
+    entry.picks[slot.id] = to;
+    entry.mine = [...(entry.mine || []).filter(id => id !== slot.id), slot.id];
+  }
+  if (current) planDay.filled = splitFill(planDay.split);
+}
+
+// { slotId: [names] } from any number of picks
+function avoidPicks(...sets) {
+  const avoid = {};
+  for (const picks of sets) for (const [id, name] of Object.entries(picks || {})) (avoid[id] = avoid[id] || []).push(name);
+  return avoid;
+}
+
+// The index of the plan day that a split day fills, made (after the other split days) if there is none
+function splitDayIndex(day) {
+  const found = state.plan.findIndex(d => d.split === day);
+  if (found >= 0) return found;
+  const after = state.plan.reduce((at, d, i) => d.split ? i + 1 : at, 0) || state.plan.length;
+  state.plan.splice(after, 0, { id: uid(), name: SPLITS[day - 1].name, collapsed: false, light: false, exercises: [], session: null, split: day });
+  save();
+  return after;
+}
+
+// Whether the day's dungeon has a run with ticked sets, which is never overwritten
+function splitRunning(day) {
+  const d = state.plan.find(x => x.split === day);
+  return !!d && !!d.session && Object.values(d.session.sets).some(rows => rows.some(s => s.done));
+}
+
+// Fills the day's dungeon with this week's picks. It is left alone, with everything edited by hand, until
+// those change (a new week, a reroll), and always while a run is in progress in it.
+function applySplit(day) {
+  if (splitRunning(day)) return;
+  const picks = ensureSplitDay(day), plan = state.plan[splitDayIndex(day)], fill = splitFill(day);
+  if (plan.filled === fill) return;
+  plan.exercises = splitExercises(day, picks, state.splits.days[day].removed);
+  plan.filled = fill;
+  plan.session = null;
+  plan.light = false;
+  save();
+}
+
+// Opens the day's run, or resumes the one in progress
+function startSplit(day) {
+  applySplit(day);
+  openRun(splitDayIndex(day));
+}
+
+function rerollSplit(day) {
+  if (splitRunning(day)) { toast("Finish or abandon Day " + day + " first."); return; }
+  const picks = rerollSplitDay(day), removed = state.splits.days[day].removed || [];
+  applySplit(day);
+  renderDungeons();
+  const rolled = SPLITS[day - 1].slots.filter(s => !s.fixed && !removed.includes(s.id)).slice(0, 2);
+  toast(`Rerolled Day ${day}: ${rolled.map(s => picks[s.id]).join(", ")}`);
+}
+
+// The card on the Dungeons tab: the next day, what's in it this week (folded away), and any day on demand
+let splitListOpen = false;
+function renderSplitCard() {
+  const next = state.splits.next, { picks, removed = [] } = peekSplitDay(next).entry;
+  const slots = SPLITS[next - 1].slots.filter(s => !s.fixed && !removed.includes(s.id));
+  el("splitCard").innerHTML = `
+    <h2 class="split-title">Splits</h2>
+    <div class="split-head">
+      <p class="split-next">Next up: ${esc(SPLITS[next - 1].name)}</p>
+      <button type="button" class="btn primary" onclick="startSplit(${next})">Start</button>
+    </div>
+    <div class="split-days">${SPLITS.map(s => `<button type="button" class="btn" onclick="startSplit(${s.day})">Day ${s.day}</button>`).join("")}
+      <button type="button" class="btn" onclick="rerollSplit(${next})">Reroll</button></div>
+    <details${splitListOpen ? " open" : ""} ontoggle="splitListOpen = this.open">
+      <summary>Show exercises</summary>
+      <ul>${slots.map(s => `<li><span>${s.label}</span> <strong>${esc(picks[s.id])}</strong></li>`).join("")}</ul>
+    </details>`;
+}
+
+// ---------- Import ----------
+// The hero, the old workout app's history and save files. The old app's keys are only ever read.
+const OLD_KEYS = { plan: "workoutPlan", log: "workoutLog", bodyweight: "workoutBodyweight" };
+const NOT_A_SAVE = "That file is not a workout save.";
+const FIRST_SYNC = "first-sync"; // kept among importedKeys once the plan and bodyweight have been copied
+
+function createHero(name, archetype) {
+  const hero = !state.hero && cleanHero({ name: String(name || "").trim(), archetype });
+  if (!hero) return false;
+  state.hero = hero;
+  addLoot([makeSlotItem("weapon", "common")]);
+  save(); renderAll();
+  return true;
+}
+
+// What the old app has stored on this site, or null. Data too broken to clean counts as not there.
+function readOldApp() {
+  const read = (key, clean) => {
+    try { return clean(JSON.parse(localStorage.getItem(key))); } catch (e) { return []; }
+  };
+  const old = { plan: read(OLD_KEYS.plan, cleanPlan), log: read(OLD_KEYS.log, cleanLog), bodyweight: read(OLD_KEYS.bodyweight, cleanBody) };
+  return old.plan.length || old.log.length || old.bodyweight.length ? old : null;
+}
+
+// Adds the old workouts not seen before (by date and day name). They give XP, but no gold or loot.
+function addOldEntries(entries) {
+  const seen = new Set(state.settings.importedKeys);
+  let added = 0;
+  for (const entry of entries) {
+    const key = entry.date + "|" + entry.day;
+    const sets = entry.exercises.flatMap(ex => ex.sets.filter(hasData));
+    if (seen.has(key) || !sets.length) continue;
+    seen.add(key);
+    const crits = sets.filter(s => s.pr).length;
+    state.log.push({
+      id: uid(), date: entry.date, day: entry.day, dungeon: "", light: false, imported: true,
+      exercises: entry.exercises.map(ex => ({ ...ex, damage: null, health: null, slain: null, boss: false })),
+      xp: XP.set * sets.length + XP.crit * crits + XP.clear, gold: 0, crits, loot: []
+    });
+    added++;
+  }
+  state.log.sort((a, b) => new Date(b.date) - new Date(a.date));
+  logChanged();
+  state.settings.importedKeys = [...seen];
+  return added;
+}
+
+// Adds the days that aren't in the plan yet. A run in progress comes along: if its day is already there,
+// it moves onto that day, unless the day has a run of its own.
+function addDays(days) {
+  const names = d => JSON.stringify([d.name, d.exercises.map(e => e.name)]);
+  const mine = state.plan.slice(), added = [];
+  for (const day of days) {
+    const twin = mine.find(d => names(d) === names(day));
+    if (!twin) added.push(day);
+    else if (day.session && !twin.session) {
+      const sets = {};
+      day.exercises.forEach((e, k) => { if (day.session.sets[e.id]) sets[twin.exercises[k].id] = day.session.sets[e.id]; });
+      twin.session = { ...day.session, sets };
+    }
+  }
+  // A taken exercise id is replaced here, so that the run's sets move to the new one with it
+  const taken = new Set(state.plan.flatMap(d => d.exercises.map(e => e.id)));
+  for (const day of added) for (const e of day.exercises) {
+    if (taken.has(e.id)) {
+      const id = uid(), sets = day.session && day.session.sets;
+      if (sets && sets[e.id]) { sets[id] = sets[e.id]; delete sets[e.id]; }
+      e.id = id;
+    }
+    taken.add(e.id);
+  }
+  state.plan = cleanPlan(state.plan.concat(added)); // keeps day ids unique
+}
+
+// Adds bodyweight entries for the dates that have none
+function addBodyweights(entries) {
+  const dates = new Set(state.bodyweight.map(b => b.date));
+  state.bodyweight = cleanBody(state.bodyweight.concat(entries.filter(b => !dates.has(b.date))));
+}
+
+// After anything is brought in: bounties that fit the new plan and log, then save and redraw
+function finishImport() {
+  ensureWeek(new Date());
+  updateBounties();
+  save(); renderAll();
+}
+
+// Brings in what's new from the old app; the plan and bodyweight only the first time
+function syncFromOldApp() {
+  const old = readOldApp();
+  if (!old) return { added: 0 };
+  if (!state.settings.importedKeys.includes(FIRST_SYNC)) {
+    addDays(old.plan);
+    addBodyweights(old.bodyweight);
+    state.settings.importedKeys.push(FIRST_SYNC);
+  }
+  const added = addOldEntries(old.log);
+  finishImport();
+  return { added };
+}
+
+// This game's own export, as opposed to a file from the old app
+const isGameSave = data => isObj(data) && !!cleanHero(data.hero) && Array.isArray(data.plan) && Array.isArray(data.log);
+
+// A file's text: this game's export replaces everything; an old-app export (a 1.0 array of days, or a
+// 2.x {plan, log, bodyweight}) is added to what's here. Returns false for anything else.
+function importFile(json) {
+  let backup = null, old = null;
+  // Only reading the file is guarded: a fault further on must not be blamed on the file
+  try {
+    const data = JSON.parse(json);
+    if (isGameSave(data)) backup = cleanState(data);
+    else {
+      const file = Array.isArray(data) ? { plan: data } : isObj(data) && Array.isArray(data.plan) ? data : {};
+      old = { plan: cleanPlan(file.plan), log: cleanLog(file.log), bodyweight: cleanBody(file.bodyweight) };
+    }
+  } catch (e) {}
+  if (backup) {
+    state = backup;
+    runDayId = state.settings.openRun = null;
+    results = null; heroPick = null; lastTick = null;
+    finishImport();
+    return { added: 0 };
+  }
+  if (old && (old.plan.length || old.log.length || old.bodyweight.length)) {
+    addDays(old.plan);
+    addBodyweights(old.bodyweight);
+    const added = addOldEntries(old.log);
+    finishImport();
+    return { added };
+  }
+  toast(NOT_A_SAVE);
+  return false;
+}
+
+// ---------- Ledger (bodyweight) ----------
+function addBodyweight() {
+  const date = el("bwDate").value || todayStr();
+  const w = num(el("bwWeight").value);
+  if (!(w > 0)) { toast("Enter your bodyweight first."); el("bwWeight").focus(); return; }
+  const existing = state.bodyweight.find(b => b.date === date);
+  if (existing) existing.weight = w;
+  else state.bodyweight.push({ date, weight: w });
+  state.bodyweight.sort((a, b) => b.date.localeCompare(a.date));
+  el("bwWeight").value = "";
+  save(); renderBody();
+  toast("Bodyweight saved for " + fmtDay(date) + ".");
+}
+
+function deleteBodyweight(n) {
+  if (!confirm("Delete this bodyweight entry?")) return;
+  state.bodyweight.splice(n, 1);
+  save(); renderBody();
+}
+
+// ---------- Timer ----------
+// The recovery bar. It counts down to a fixed end time, so it stays right even if the phone locks or you switch apps.
+const SWIFT_MS = 10000;
+let endTime = 0, timerTotal = 0, timerLeft = 0, pausedMs = 0, timerId = null, paused = false, audioCtx = null;
+let lastTick = null; // the set just ticked, until its rest has been counted
+
+function startTimer(seconds) {
+  unlockAudio();
+  clearInterval(timerId);
+  paused = false;
+  timerTotal = timerLeft = seconds;
+  endTime = Date.now() + seconds * 1000;
+  el("recovery").classList.remove("done");
+  setPauseButton(false);
+  timerId = setInterval(tick, 250);
+  showTime();
+}
+
+function tick() {
+  if (paused) return;
+  timerLeft = Math.ceil((endTime - Date.now()) / 1000);
+  showTime();
+  if (timerLeft <= 0) {
+    clearInterval(timerId); timerId = null;
+    el("recovery").classList.add("done");
+    beep();
+    if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+  }
+}
+
+function togglePause() {
+  if (!timerId) return;
+  paused = !paused;
+  if (paused) pausedMs = endTime - Date.now();      // remember exactly how much was left
+  else endTime = Date.now() + pausedMs;             // pick up where it left off
+  setPauseButton(paused);
+}
+
+function resetTimer() {
+  clearInterval(timerId); timerId = null; timerLeft = 0; paused = false;
+  el("recovery").classList.remove("done");
+  setPauseButton(false);
+  showTime();
+}
+
+function setPauseButton(isPaused) {
+  el("pauseIcon").setAttribute("d", isPaused ? "M7 4l13 8-13 8z" : "M6 4h4v16H6zM14 4h4v16h-4z"); // play / pause
+  el("pauseBtn").setAttribute("aria-label", isPaused ? "Resume" : "Pause");
+}
+
+function showTime() {
+  const t = Math.max(timerLeft, 0);
+  el("timerDisplay").textContent = Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+  const ms = !t ? 0 : paused ? pausedMs : endTime - Date.now();
+  el("recoveryFill").style.width = (timerTotal ? Math.max(0, Math.min(100, ms / timerTotal / 10)) : 0) + "%";
+}
+
+// Phones only allow sound that was started by a tap, so set audio up when a rest is started by one
+function unlockAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) {}
+}
+
+function beep() {
+  try {
+    if (!audioCtx) return;
+    [0, 0.4].forEach(start => {
+      const osc = audioCtx.createOscillator();
+      osc.frequency.value = 880;
+      osc.connect(audioCtx.destination);
+      osc.start(audioCtx.currentTime + start);
+      osc.stop(audioCtx.currentTime + start + 0.25);
+    });
+  } catch (e) {}
+}
+
+// A rest started by auto-recovery or a tapped preset
+function startRest(seconds) {
+  startTimer(seconds);
+  if (countSwiftRest()) save();
+}
+
+// For the Swift omen: a rest started soon after a tick counts, once for that tick. The caller saves.
+function countSwiftRest() {
+  const last = lastTick;
+  if (!last || Date.now() - last.at > SWIFT_MS) return;
+  lastTick = null;
+  const day = state.plan.find(d => d.id === last.dayId), session = day && day.session;
+  if (!session) return;
+  // Never more rests than ticked sets, so unticking and ticking again earns nothing
+  const ticked = Object.values(session.sets).flat().filter(s => s.done).length;
+  if (session.swiftRests >= ticked) return;
+  session.swiftRests++;
+  return true;
+}
+
+function pickPreset(seconds) {
+  state.settings.lastPreset = seconds;
+  save(); renderRecovery();
+  startRest(seconds);
+}
+
+function toggleAuto() {
+  state.settings.autoRecovery = !state.settings.autoRecovery;
+  save(); renderRecovery();
+  if (!el("tab-chronicle").hidden) renderSettings();
+}
+
+// ---------- Rendering ----------
+// Monster family art: pixel sprites (see "Pixel art")
+const MONSTER_SVG = {
+  Brute: pixelSvg("brute"),
+  Wraith: pixelSvg("wraith"),
+  Golem: pixelSvg("golem"),
+  Serpent: pixelSvg("serpent"),
+  Hound: pixelSvg("hound"),
+  Shade: pixelSvg("shade")
+};
+const familyArt = group => MONSTER_SVG[MONSTER_FAMILIES[group]];
+
+// Dungeon names are picked from the day's id, so a day keeps its name
+const DUNGEON_ADJECTIVES = ["Ashen", "Sunken", "Hollow", "Forsaken", "Silent", "Bleeding", "Frozen", "Charred", "Buried",
+  "Shattered", "Weeping", "Iron", "Withered", "Gloomy", "Cursed", "Rotting", "Howling", "Black", "Crimson", "Forgotten",
+  "Drowned", "Thorned", "Molten", "Starless"];
+const DUNGEON_PLACES = ["Crypt", "Barrow", "Vault", "Catacomb", "Keep", "Spire", "Forge", "Warren", "Ossuary", "Cavern",
+  "Ruins", "Abbey", "Mine", "Sepulcher", "Grotto", "Bastion", "Cistern", "Undercroft", "Gaol", "Hall", "Tomb", "Den",
+  "Chasm", "Reliquary"];
+
+function dungeonName(day) {
+  const h = fnv1a(String(day.id));
+  const adj = DUNGEON_ADJECTIVES[h % DUNGEON_ADJECTIVES.length];
+  return "The " + adj + " " + DUNGEON_PLACES[Math.floor(h / DUNGEON_ADJECTIVES.length) % DUNGEON_PLACES.length];
+}
+
+const SLOT_SVG = {
+  weapon: pixelSvg("weapon"),
+  helm: pixelSvg("helm"),
+  chest: pixelSvg("chest"),
+  gloves: pixelSvg("gloves"),
+  boots: pixelSvg("boots"),
+  amulet: pixelSvg("amulet"),
+  ring: pixelSvg("ring")
+};
+const CHEST_BACK_SVG = artSvg("M12 1l9 11-9 11-9-11zM12 6l-5 6 5 6 5-6zM12 9l2.500 3-2.500 3-2.500-3z");
+
+const GRIP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+const PLUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
+const GOLD_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 10-8 10-8-10z"/></svg>';
+const BACK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+
+function omenHtml(day) {
+  const o = runOmen(day);
+  return o.name ? `<p class="omen-line"><strong>Omen: ${esc(o.name)}</strong> &middot; ${esc(o.text)}</p>` : "";
+}
+
+function renderBountyCard(b, entries) {
+  const n = b.paid ? b.target : Math.min(liveProgress(b, entries), b.target);
+  const reward = b.paid
+    ? b.kind !== "dungeons" ? "Claimed" : b.bonusPaid ? "Claimed, with the bonus" : `Claimed. One more dungeon: +${DUNGEONS_BONUS_XP} XP`
+    : `${b.kind === "dungeons" ? DUNGEONS_XP : BOUNTY_XP} XP, ${BOUNTY_GOLD} gold and a magic or better item`;
+  return `
+    <div class="card" data-bounty="${b.kind === "dungeons" ? "dungeons" : esc(b.id)}">
+      <div class="quest-head"><span>${esc(bountyName(b))}</span><span>${bountyCount(b, n)}</span></div>
+      <div class="xp" aria-hidden="true"><i style="width:${n / b.target * 100}%"></i></div>
+      <p class="muted">${reward}</p>
+      ${b.kind === "dungeons" || b.rerolled || bountyFinished(b, entries) ? "" : `<button type="button" class="btn" onclick="rerollBounty(this.parentElement.dataset.bounty)">Reroll for ${REROLL_PRICE} gold</button>`}
+    </div>`;
+}
+
+function renderQuests() {
+  const p = computeProgress(state), c = campaignState(p), act = CAMPAIGN[c.act];
+  const have = Math.min(c.have, c.need), entries = liveEntries();
+  el("quests").innerHTML = `
+    <h3>Weekly bounties</h3>
+    ${state.quests.bounties.map(b => renderBountyCard(b, entries)).join("")}
+    <h3>Today's omens</h3>
+    <div class="card">${state.plan.map(d => `<strong>${esc(d.name)}</strong>${omenHtml(d)}`).join("") || '<p class="muted">Add a day to see its omen.</p>'}</div>
+    <h3>Campaign${c.descent ? " &middot; Descent " + c.descent : ""}</h3>
+    <div class="card">
+      <div class="quest-head"><span>Act ${c.act + 1}: ${act.name}</span><span>${fmtNum(have)} / ${fmtNum(c.need)}</span></div>
+      <p class="muted">Boss: ${act.boss}</p>
+      <div class="boss-hp" aria-hidden="true"><i style="width:${(c.need - have) / c.need * 100}%"></i></div>
+      <p class="muted">${actGoal(c.act, 2 ** c.descent)}</p>
+      <ol class="acts">${CAMPAIGN.map((a, k) => `<li${k === c.act ? ' class="now"' : ""}>Act ${k + 1}: ${a.name}${k < c.act ? " (beaten)" : ""}</li>`).join("")}</ol>
+    </div>
+    <h3>Streak</h3>
+    <div class="card"><strong>${plural(p.streak, "week")}</strong><p class="muted">Weeks in a row with 3 or more workouts.</p></div>`;
+}
+
+function actGoal(act, times) {
+  return [
+    `Complete ${8 * times} workouts`, `Tick ${150 * times} sets`, `Land ${10 * times} crits`,
+    `Reach a ${4 * times} week streak`, `Complete ${60 * times} workouts and land ${25 * times} crits`
+  ][act];
+}
+
+// Redraws whatever is showing
+function renderAll() {
+  renderFirstRun();
+  renderDungeons();
+  renderRecovery();
+  if (!el("tab-hero").hidden) renderHero();
+  if (!el("tab-quests").hidden) renderQuests();
+  if (!el("tab-chronicle").hidden) renderChronicle();
+}
+
+// Which preset auto-recovery will use, and whether it's on
+function renderRecovery() {
+  for (const b of el("recovery").querySelectorAll("[data-preset]")) b.setAttribute("aria-pressed", Number(b.dataset.preset) === state.settings.lastPreset);
+  el("autoBtn").setAttribute("aria-pressed", state.settings.autoRecovery);
+}
+
+// Chronicle: finished workouts, newest first. Which ones are unfolded is not saved.
+const openEntries = new Set();
+
+function loggedSet(type, s) {
+  const t = parseTime(s.time);
+  const value = type === "time" && t ? fmtDur(t) : (num(s.weight) > 0 ? s.weight + " \u00d7 " : "") + s.reps + (num(s.weight) > 0 ? "" : " reps");
+  return esc(value) + (s.pr ? '<span class="pr">CRIT</span>' : "");
+}
+
+// Loot is logged by id; what has since been salvaged has no name any more
+function lootNames(ids) {
+  const items = ids.map(id => state.inventory.find(i => i.id === id)).filter(Boolean);
+  const gone = ids.length - items.length;
+  return items.map(i => `<span class="r-${i.rarity}">${esc(i.name)}</span>`)
+    .concat(gone ? [`<span>${plural(gone, "salvaged item")}</span>`] : []).join(", ");
+}
+
+function renderEntry(e) {
+  return `
+    <details class="card" data-entry="${esc(e.id)}"${openEntries.has(e.id) ? " open" : ""} ontoggle="this.open ? openEntries.add(this.dataset.entry) : openEntries.delete(this.dataset.entry)">
+      <summary>
+        <span class="entry-name">${esc(e.dungeon || e.day)}</span>
+        <span class="muted">${e.dungeon ? esc(e.day) + " &middot; " : ""}${esc(fmtDate(e.date))}${e.light ? " &middot; Light day" : ""}</span>
+        <span class="entry-tags">
+          <strong>+${fmtNum(e.xp)} XP</strong>
+          ${e.crits ? `<span class="stamp">${e.crits} ${e.crits === 1 ? "CRIT" : "CRITS"}</span>` : ""}
+          ${e.imported ? '<span class="tag">Before the game</span>' : ""}
+        </span>
+        ${e.loot.length ? `<span class="entry-loot">Loot: ${lootNames(e.loot)}</span>` : ""}
+      </summary>
+      ${e.exercises.map(x => `<div class="entry-ex"><strong>${esc(x.name)}</strong>${x.sets.map(s => loggedSet(x.type, s)).join(", ")}${x.notes ? `<p class="muted">${esc(x.notes)}</p>` : ""}</div>`).join("")}
+      <button type="button" class="btn danger" onclick="deleteEntry(this.parentElement.dataset.entry)">Delete</button>
+    </details>`;
+}
+
+// Progress chart: the heaviest set of each session for one weighted lift
+const MAIN_LIFTS = ["Bench Press", "Barbell Row", "Squat"];
+const CHART_POINTS = 12;
+let chartLift = null, chartTip = null;
+
+// Weighted lifts in the log: the split's main lifts first, then the most logged; at most 6
+function chartLifts() {
+  const count = {};
+  for (const e of state.log) for (const ex of e.exercises)
+    if (ex.type === "weight" && ex.sets.some(s => num(s.weight) > 0)) count[ex.name] = (count[ex.name] || 0) + 1;
+  return Object.keys(count)
+    .sort((a, b) => (MAIN_LIFTS.includes(b) - MAIN_LIFTS.includes(a)) || (MAIN_LIFTS.indexOf(a) - MAIN_LIFTS.indexOf(b)) || count[b] - count[a] || a.localeCompare(b))
+    .slice(0, 6);
+}
+
+// Oldest first: { date, weight, reps } for the last CHART_POINTS sessions
+function liftPoints(name) {
+  const points = [];
+  for (const e of state.log) {
+    const ex = e.exercises.find(x => x.name === name && x.type === "weight");
+    if (!ex) continue;
+    const best = ex.sets.filter(hasData).reduce((top, s) => num(s.weight) > num(top && top.weight) ? s : top, null);
+    if (best && num(best.weight) > 0) points.push({ date: e.date, weight: num(best.weight), reps: best.reps });
+    if (points.length === CHART_POINTS) break;
+  }
+  return points.reverse();
+}
+
+// Clean axis ticks around the data
+function niceTicks(lo, hi) {
+  if (lo === hi) { lo -= 5; hi += 5; }
+  const raw = (hi - lo) / 3, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(st => st >= raw);
+  const start = Math.floor(lo / step) * step, ticks = [];
+  for (let v = start; v <= hi + step * 0.001 || ticks.length < 2; v += step) ticks.push(Math.round(v * 100) / 100);
+  return ticks;
+}
+
+function pickLift(name) { chartLift = name; chartTip = null; renderProgress(); }
+function showTip(k) { chartTip = chartTip === k ? null : k; renderProgress(); }
+
+function renderProgress() {
+  const lifts = chartLifts();
+  if (!lifts.length) {
+    el("progress").innerHTML = '<h3>Progress</h3><p class="muted">Clear a dungeon with a weighted lift to see your progress here.</p>';
+    return;
+  }
+  if (!lifts.includes(chartLift)) chartLift = lifts[0];
+  const pts = liftPoints(chartLift);
+  const W = 320, H = 170, L = 40, R = 40, T = 14, B = 24;
+  const ticks = niceTicks(Math.min(...pts.map(p => p.weight)), Math.max(...pts.map(p => p.weight)));
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const x = k => pts.length === 1 ? (L + W - R) / 2 : L + k * (W - L - R) / (pts.length - 1);
+  const y = v => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
+  const grid = ticks.map(v => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="tick" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${fmtNum(v)}</text>`).join("");
+  const line = pts.map((p, k) => `${k ? "L" : "M"}${x(k).toFixed(1)} ${y(p.weight).toFixed(1)}`).join("");
+  const area = pts.length > 1 ? `<path class="wash" d="${line}L${x(pts.length - 1).toFixed(1)} ${H - B}L${x(0).toFixed(1)} ${H - B}Z"/>` : "";
+  const dots = pts.map((p, k) => `<circle class="pt${chartTip === k ? " on" : ""}" cx="${x(k)}" cy="${y(p.weight)}" r="4"/>`).join("");
+  const hits = pts.map((p, k) => `<circle class="hit" cx="${x(k)}" cy="${y(p.weight)}" r="16" onclick="showTip(${k})"><title>${esc(fmtShort(p.date))}: ${fmtNum(p.weight)} \u00d7 ${esc(p.reps)}</title></circle>`).join("");
+  const last = pts[pts.length - 1];
+  const dates = `<text class="tick" x="${x(0)}" y="${H - 6}" text-anchor="${pts.length === 1 ? "middle" : "start"}">${esc(fmtShort(pts[0].date))}</text>` +
+    (pts.length > 1 ? `<text class="tick" x="${x(pts.length - 1)}" y="${H - 6}" text-anchor="end">${esc(fmtShort(last.date))}</text>` : "");
+  const tip = chartTip !== null && pts[chartTip] ? pts[chartTip] : null;
+  el("progress").innerHTML = `
+    <h3>Progress</h3>
+    <div class="lift-chips">${lifts.map(n => `<button type="button" class="btn" data-lift="${esc(n)}" aria-pressed="${n === chartLift}" onclick="pickLift(this.dataset.lift)">${esc(n)}</button>`).join("")}</div>
+    <p class="muted chart-sub">Heaviest set each session${pts.length === CHART_POINTS ? `, last ${CHART_POINTS}` : ""}</p>
+    <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(chartLift)}: heaviest set per session, latest ${fmtNum(last.weight)}">
+      ${grid}${dates}${area}<path class="line" d="${line}"/>${dots}
+      <text class="end-label" x="${x(pts.length - 1) + 8}" y="${y(last.weight) + 4}">${fmtNum(last.weight)}</text>${hits}
+    </svg>
+    <p class="chart-tip" aria-live="polite">${tip ? `${esc(fmtShort(tip.date))}: ${fmtNum(tip.weight)} \u00d7 ${esc(tip.reps)}` : "Tap a point to see the set."}</p>
+    <details class="chart-table"><summary>Show numbers</summary>
+      <table><thead><tr><th>Date</th><th>Heaviest set</th></tr></thead>
+      <tbody>${pts.slice().reverse().map(p => `<tr><td>${esc(fmtShort(p.date))}</td><td>${fmtNum(p.weight)} \u00d7 ${esc(p.reps)}</td></tr>`).join("")}</tbody></table>
+    </details>`;
+}
+
+function renderChronicle() {
+  renderProgress();
+  el("chronicle").innerHTML = state.log.map(renderEntry).join("") ||
+    '<div class="card"><p class="muted">Nothing has been written yet.</p></div>';
+  renderSettings();
+}
+
+// Settings and save files, at the bottom of the Chronicle
+const BACKUP_EVERY_DAYS = 7, SNOOZE_DAYS = 3;
+let settingsNote = ""; // the result of the last sync or import
+
+// Due when there is something to lose, no snooze is running and the last export is over a week old
+function backupDue() {
+  const { lastBackup, snoozeUntil } = state.settings;
+  return (state.log.length > 0 || state.bodyweight.length > 0) && !(snoozeUntil && Date.now() < Date.parse(snoozeUntil)) &&
+    (!lastBackup || Date.now() - Date.parse(lastBackup) > BACKUP_EVERY_DAYS * DAY_MS);
+}
+
+// The same reminder, small, at the top of the Dungeons tab
+function renderBackupNotice() {
+  el("backupNotice").innerHTML = backupDue() ? `
+    <button type="button" class="btn open" onclick="showBackup()">Backup due &middot; save a copy</button>
+    <button type="button" class="btn" onclick="snoozeBackup()">Later</button>` : "";
+}
+
+function showBackup() {
+  setTab("chronicle");
+  el("settings").scrollIntoView();
+}
+
+function renderSettings() {
+  const { lastBackup, autoRecovery } = state.settings;
+  const now = Date.now(), last = lastBackup ? Date.parse(lastBackup) : null;
+  const due = backupDue();
+  const banner = due ? `
+    <div id="backupBanner">
+      <p>${last ? `It's been ${Math.floor((now - last) / DAY_MS)} days since your last backup.` : "You haven't backed up yet. Your hero is only saved in this browser."} Export a copy to keep your workouts safe.</p>
+      <button type="button" class="btn primary" onclick="exportData()">Back up now</button>
+      <button type="button" class="btn" onclick="snoozeBackup()">Remind me later</button>
+    </div>` : "";
+  el("settings").innerHTML = `
+    <div class="card">
+      <h3>Settings</h3>
+      ${banner}
+      <p class="muted">${last ? "Last backup: " + esc(fmtDate(lastBackup)) + "." : "Not backed up yet."}</p>
+      <button type="button" class="btn" onclick="exportData()">Export to file</button>
+      <button type="button" class="btn" onclick="el('importInput').click()">Import from file</button>
+      <button type="button" class="btn" onclick="syncNow()">Sync from the old app</button>
+      ${settingsNote ? `<p role="status">${esc(settingsNote)}</p>` : ""}
+      <button type="button" class="btn" onclick="toggleAuto()" aria-pressed="${autoRecovery}">Auto-recovery: ${autoRecovery ? "on" : "off"}</button>
+      <button type="button" class="btn danger" onclick="resetAll()">Reset everything</button>
+    </div>`;
+}
+
+function snoozeBackup() {
+  state.settings.snoozeUntil = new Date(Date.now() + SNOOZE_DAYS * DAY_MS).toISOString();
+  save(); renderSettings(); renderBackupNotice();
+}
+
+function exportData() {
+  // Noted first, so the file holds the same state as the phone
+  state.settings.lastBackup = new Date().toISOString();
+  state.settings.snoozeUntil = null;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+  a.download = "workout-rpg-" + todayStr() + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000); // releasing it straight away can cancel the download in some browsers
+  save(); renderSettings(); renderBackupNotice();
+}
+
+// Shows the result of a sync or import, as a banner and under the buttons
+function announce(message) {
+  settingsNote = message;
+  renderSettings();
+  toast(message);
+}
+const added = n => "Added " + plural(n, "workout");
+
+function syncNow() {
+  announce(added(syncFromOldApp().added) + " from the old app.");
+}
+
+async function importPicked(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const json = await file.text();
+  input.value = ""; // so the same file can be picked again
+  let whole = false;
+  try { whole = isGameSave(JSON.parse(json)); } catch (e) {}
+  if (whole && !confirm("Replace everything on this phone with the save in this file?")) return;
+  const result = importFile(json);
+  announce(!result ? NOT_A_SAVE : whole ? "Save loaded." : added(result.added) + ".");
+}
+
+function resetAll() {
+  if (!confirm("Reset everything? Your hero, dungeons, Chronicle and loot will be deleted.")) return;
+  if (!confirm("This cannot be undone. Really delete it all?")) return;
+  state = cleanState(null);
+  runDayId = null; results = null; heroPick = null; lastTick = null; settingsNote = "";
+  firstPick = { archetype: "warden", bring: true };
+  openCards.clear(); openPlans.clear(); openEntries.clear();
+  resetTimer();
+  ensureWeek(new Date());
+  save();
+  setTab("dungeons");
+  renderAll();
+}
+
+// The first-run screen covers the app until there is a hero
+let firstPick = { archetype: "warden", bring: true };
+
+function renderFirstRun() {
+  const first = !state.hero;
+  document.body.classList.toggle("first-run", first);
+  el("firstRun").hidden = !first;
+  if (!first) { el("firstRun").innerHTML = ""; return; }
+  const choice = (attr, value, on, inner) =>
+    `<button type="button" class="btn" data-${attr}="${value}" aria-pressed="${on}" onclick="pickFirst('${attr}', '${value}')">${inner}</button>`;
+  el("firstRun").innerHTML = `
+    <h2>Name your hero</h2>
+    <input id="heroName" aria-label="Hero name" placeholder="Hero name" maxlength="24" autocomplete="off">
+    <div class="archetypes">${Object.entries(ARCHETYPES).map(([id, a]) =>
+      choice("archetype", id, firstPick.archetype === id, `${a.svg}<span>${a.title}</span>`)).join("")}</div>
+    ${readOldApp() ? `<div class="card">
+      <p id="bringLabel">Bring your training history?</p>
+      <div class="row-buttons" role="group" aria-labelledby="bringLabel">
+        ${choice("bring", "yes", firstPick.bring, "Yes")}${choice("bring", "no", !firstPick.bring, "No")}
+      </div>
+    </div>` : ""}
+    <button type="button" class="btn primary" onclick="beginHero()">Begin</button>`;
+}
+
+// Marks the choice in place, so a typed name stays
+function pickFirst(kind, value) {
+  firstPick[kind] = kind === "bring" ? value === "yes" : value;
+  for (const b of el("firstRun").querySelectorAll(`[data-${kind}]`)) b.setAttribute("aria-pressed", b.getAttribute("data-" + kind) === value);
+}
+
+function beginHero() {
+  const bring = firstPick.bring && !!readOldApp();
+  if (!createHero(el("heroName").value, firstPick.archetype)) { toast("Name your hero first."); return; }
+  if (bring) toast("Brought over " + plural(syncFromOldApp().added, "workout") + ".");
+  window.scrollTo(0, 0);
+}
+
+// Redraws the Dungeons tab: the list, or the run or results screen that is open over it
+function renderDungeons() {
+  renderBackupNotice();
+  renderHeroStrip();
+  renderSplitCard();
+  el("days").innerHTML = state.plan.length
+    ? state.plan.map(renderDungeonCard).join("")
+    : '<div class="card"><p class="muted">No dungeons yet. Add a day below.</p></div>';
+  renderRun();
+  renderResults();
+}
+
+// This week's cleared dungeons against the weekly dungeon bounty (3, or 2 after missed weeks), plus one bonus pip
+function weekPipsHtml() {
+  const bounty = state.quests.bounties.find(b => b.kind === "dungeons");
+  const target = bounty ? bounty.target : 3;
+  const n = weekEntries(localDay(weekStartOf(new Date()))).length;
+  const pips = Array.from({ length: target + 1 }, (_, k) =>
+    `<span class="pip${k < n ? " on" : ""}${k === target ? " bonus" : ""}"></span>`).join("");
+  const note = n < target ? `${target - n} more for the ${bounty ? "bounty" : "goal"}`
+    : n === target ? (bounty ? `Bounty done \u00b7 1 more: +${DUNGEONS_BONUS_XP} XP` : "Goal met \u00b7 1 more for the bonus pip")
+    : bounty ? "Bonus earned" : "Bonus pip filled";
+  return `<div class="week" role="img" aria-label="This week: ${n} of ${target} dungeons cleared">
+      <span class="week-label">This week</span><span class="pips" aria-hidden="true">${pips}</span><span class="week-note" aria-hidden="true">${note}</span>
+    </div>`;
+}
+
+function renderHeroStrip() {
+  const p = computeProgress(state);
+  document.body.dataset.act = campaignState(p).act + 1;
+  el("heroStrip").innerHTML = `
+    <div class="hero-row">
+      <strong class="hero-name">${esc(state.hero ? state.hero.name : "Hero")}</strong>
+      <span class="hero-level">Lv ${p.level}</span>
+      <span class="hero-gold" aria-label="${fmtNum(state.gold)} gold">${GOLD_SVG}${fmtNum(state.gold)}</span>
+    </div>
+    <div class="xp" aria-hidden="true"><i style="width:${p.into / p.need * 100}%"></i></div>
+    <div class="xp-text">${fmtNum(p.into)} / ${fmtNum(p.need)} XP</div>
+    ${weekPipsHtml()}`;
+  renderBountyStrip();
+}
+
+// One line on the home screen: every bounty's count, finished ones ticked
+function renderBountyStrip() {
+  const bounties = state.quests.bounties, entries = liveEntries();
+  const counts = bounties.map(b => {
+    const n = b.paid ? b.target : Math.min(liveProgress(b, entries), b.target);
+    return n >= b.target ? `<span class="done">${bountyCount(b, n)}${CHECK_SVG}</span>` : `<span>${bountyCount(b, n)}</span>`;
+  }).join(" &middot; ");
+  el("bountyStrip").innerHTML = bounties.length
+    ? `<button type="button" class="btn" onclick="setTab('quests')"><span class="label">Bounties</span> ${counts}</button>` : "";
+}
+
+// The results of the last cleared dungeon (not saved: after a reload you're back at the list)
+let results = null;
+
+function renderResults() {
+  const r = results;
+  el("results").hidden = !r;
+  if (!r) { el("results").innerHTML = ""; return; }
+  el("dungeonList").hidden = true;
+  const level = computeProgress(state).level;
+  const row = (label, value) => `<div class="result-row"><span>${label}</span> <strong>${value}</strong></div>`;
+  el("results").innerHTML = `
+    <h2>Dungeon cleared</h2>
+    <p class="day-label">${esc(r.dungeon)}${r.fullClear ? " &middot; Full clear" : ""}</p>
+    <div class="card">
+      ${row("Monsters slain", r.slain + " / " + r.monsters)}
+      ${row("Crits", r.crits)}
+      ${row("XP gained", "+" + fmtNum(r.xp))}
+      ${row("Gold", "+" + fmtNum(r.gold))}
+    </div>
+    ${level > r.levelFrom ? `<p class="level-up">Level up! Level ${r.levelFrom} &rarr; ${level}</p>` : ""}
+    ${r.quests.length ? `<div class="card quest-results">${r.quests.map(q =>
+      `<div class="result-row${q.done ? " done" : ""}" data-quest><span>${esc(q.name)}</span> <strong>${q.count}${q.done ? CHECK_SVG : ""}</strong></div>`).join("")}</div>` : ""}
+    ${r.bounties.map(m => `<p class="bounty-done">${esc(m)}</p>`).join("")}
+    <div id="loot">${renderLoot(r)}</div>
+    <button type="button" class="btn primary" onclick="closeResults()">Return</button>`;
+}
+
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const bonusText = b => `+${b.pct}% ${b.kind === "gold" ? "gold" : cap(b.stat) + " XP"}`;
+function itemText(item) {
+  return `<span class="item-name">${esc(item.name)}</span>
+    <span class="item-info">${cap(item.rarity)} ${item.slot}</span>
+    ${item.bonuses.map(b => `<span class="bonus">${bonusText(b)}</span>`).join("")}`;
+}
+
+function renderLoot(r) {
+  const { kept, salvaged, goldGained } = r.loot;
+  const cards = kept.map(item => {
+    const up = r.flipped.has(item.id);
+    return `<button type="button" class="loot-card r-${item.rarity}${up ? " flipped" : ""}" data-item="${esc(item.id)}" onclick="flipLoot(this)"${up ? "" : ' aria-label="Hidden loot, tap to reveal"'}>
+      ${up ? SLOT_SVG[item.slot] + itemText(item) : `<span class="back">${CHEST_BACK_SVG}</span>`}
+    </button>`;
+  }).join("");
+  const over = salvaged.length ? `
+    <div class="card">
+      <p class="muted">Your pack is full, so ${plural(salvaged.length, "item")} ${salvaged.length === 1 ? "was" : "were"} salvaged:</p>
+      <ul class="salvaged">${salvaged.map(i => `<li class="r-${i.rarity}">${esc(i.name)}</li>`).join("")}</ul>
+      <strong>+${fmtNum(goldGained)} gold</strong>
+    </div>` : "";
+  return `<h3>Loot</h3>
+    ${kept.length ? `<div class="loot-cards">${cards}</div>` : ""}
+    ${kept.some(i => !r.flipped.has(i.id)) ? '<button type="button" class="btn" id="flipAll" onclick="flipAllLoot()">Flip all</button>' : ""}
+    ${over}`;
+}
+
+function flipLoot(card) {
+  if (card.classList.contains("flipped")) return;
+  results.flipped.add(card.dataset.item);
+  const item = results.loot.kept.find(i => i.id === card.dataset.item);
+  card.classList.add("flipped");
+  card.removeAttribute("aria-label");
+  card.innerHTML = SLOT_SVG[item.slot] + itemText(item);
+  if (el("flipAll") && results.loot.kept.every(i => results.flipped.has(i.id))) el("flipAll").hidden = true;
+}
+
+function flipAllLoot() {
+  document.querySelectorAll("#loot .loot-card").forEach(flipLoot);
+}
+
+// Hero screen
+const HERO_SPRITE = { warden: "warden", reaver: "reaver", hexblade: "hexknight" };
+// The portrait, in the colours of the worn helm, chest and weapon
+function heroPortrait(archetype) {
+  const worn = {};
+  for (const slot of ["helm", "chest", "weapon"]) {
+    const item = state.inventory.find(i => i.id === state.equipped[slot]);
+    if (item) worn[slot] = item.rarity;
+  }
+  return heroSvg(HERO_SPRITE[archetype], worn);
+}
+
+function renderHero() {
+  const p = computeProgress(state);
+  const hero = state.hero || { name: "Hero", archetype: "warden" };
+  const gear = gearMultipliers(state);
+  const gearXp = STATS.filter(s => gear.xp[s] > 1).map(s => `+${+((gear.xp[s] - 1) * 100).toFixed(1)}% ${cap(s)} XP`);
+  if (gear.gold > 1) gearXp.push(`+${Math.round((gear.gold - 1) * 100)}% gold`);
+  const top = Math.max(10, ...Object.values(p.stats));
+  const open = (item, from) => !!heroPick && heroPick.from === from && heroPick.id === item.id;
+  const detail = item => `
+    <div class="item-detail r-${item.rarity}">
+      <div class="foe-names">${itemText(item)}</div>
+      <div class="row-buttons">
+        <button type="button" class="btn primary" data-item="${esc(item.id)}" onclick="equip(this.dataset.item)"${isEquipped(item) ? " disabled" : ""}>${isEquipped(item) ? "Equipped" : "Equip"}</button>
+        <button type="button" class="btn danger" data-item="${esc(item.id)}" onclick="salvage(this.dataset.item)">Salvage (${SALVAGE_GOLD[item.rarity]} gold)</button>
+      </div>
+    </div>`;
+  const slots = SLOTS.map(slot => {
+    const item = state.inventory.find(i => i.slot === slot && isEquipped(i));
+    const inner = `${SLOT_SVG[slot]}<span><span class="item-info">${cap(slot)}</span>${item ? `<span class="item-name">${esc(item.name)}</span>` : '<span class="muted">Empty</span>'}</span>`;
+    return item
+      ? `<button type="button" class="gear-slot filled r-${item.rarity}" data-slot="${slot}" data-item="${esc(item.id)}" onclick="pickItem(this.dataset.item,'slot')" aria-expanded="${open(item, "slot")}">${inner}</button>${open(item, "slot") ? detail(item) : ""}`
+      : `<div class="gear-slot" data-slot="${slot}">${inner}</div>`;
+  }).join("");
+  const bag = state.inventory.map(item => `<button type="button" class="bag-item r-${item.rarity}" data-item="${esc(item.id)}" onclick="pickItem(this.dataset.item,'bag')" aria-expanded="${open(item, "bag")}" aria-label="${esc(item.name)}, ${item.rarity} ${item.slot}${isEquipped(item) ? ", equipped" : ""}">${SLOT_SVG[item.slot]}${isEquipped(item) ? '<span class="worn">E</span>' : ""}</button>${open(item, "bag") ? detail(item) : ""}`).join("");
+
+  el("heroSheet").innerHTML = `
+    <div class="card">
+      <div class="portrait-row">
+        <div class="portrait">${heroPortrait(hero.archetype)}</div>
+        <div>
+          <strong class="hero-name">${esc(hero.name)}</strong>
+          <div class="muted">${ARCHETYPES[hero.archetype].title} &middot; Level ${p.level}</div>
+          <div class="xp" aria-hidden="true"><i style="width:${p.into / p.need * 100}%"></i></div>
+          <div class="xp-text">${fmtNum(p.into)} / ${fmtNum(p.need)} XP</div>
+        </div>
+      </div>
+      ${STATS.map(s => `<div class="stat"><span>${cap(s)}</span><div class="xp" aria-hidden="true"><i style="width:${p.stats[s] / top * 100}%"></i></div><strong>${fmtNum(p.stats[s])}</strong></div>`).join("")}
+    </div>
+    <div class="card">
+      <h3>Gear</h3>
+      ${slots}
+      <p class="muted">${gearXp.length ? gearXp.join(" &middot; ") : "No gear bonuses yet."}</p>
+    </div>
+    <div class="card">
+      <h3>Inventory ${state.inventory.length} / ${INVENTORY_SIZE}</h3>
+      ${state.inventory.length ? `<div class="bag">${bag}</div>` : '<p class="muted">Clear a dungeon to find loot.</p>'}
+    </div>
+    <div class="card">
+      <button type="button" class="btn primary wide-btn" onclick="buyChest()">Mystery Chest &middot; ${CHEST_PRICE} gold</button>
+      <p class="muted">One item, magic or better. You have ${fmtNum(state.gold)} gold.</p>
+    </div>`;
+  // Today, unless another date has been picked
+  el("bwDate").defaultValue = todayStr();
+  renderBody();
+}
+
+// Tapping the open item again closes it
+function pickItem(id, from) {
+  heroPick = heroPick && heroPick.id === id && heroPick.from === from ? null : { id, from };
+  renderHero();
+}
+
+function renderBody() {
+  const box = el("bodyweight"), bodyweight = state.bodyweight;
+  if (!bodyweight.length) { box.innerHTML = '<p class="muted">No entries yet.</p>'; return; }
+  const fmt = n => (Math.round(n * 10) / 10).toString();
+  const change = (a, b) => { const c = a - b; return (c > 0 ? "+" : c < 0 ? "\u2212" : "\u00b1") + fmt(Math.abs(c)); };
+  const oldest = bodyweight[bodyweight.length - 1], latest = bodyweight[0];
+  const row = (b, n) => `<li><span>${esc(fmtDay(b.date))}</span><strong>${fmt(b.weight)} lbs</strong>
+      <span class="muted">${bodyweight[n + 1] ? change(b.weight, bodyweight[n + 1].weight) : ""}</span>
+      <button type="button" class="btn danger" onclick="deleteBodyweight(${n})" aria-label="Delete entry">&times;</button></li>`;
+  const recent = bodyweight.slice(0, 7).map((b, n) => row(b, n)).join("");
+  const older = bodyweight.slice(7).map((b, n) => row(b, n + 7)).join("");
+  box.innerHTML =
+    (bodyweight.length > 1 ? `<p class="muted">Change since ${esc(fmtDay(oldest.date))}: <strong>${change(latest.weight, oldest.weight)} lbs</strong></p>` : "") +
+    `<ul class="bw-list">${recent}</ul>` +
+    (older ? `<details><summary>Older entries (${bodyweight.length - 7})</summary><ul class="bw-list">${older}</ul></details>` : "");
+}
+
+function closeResults() {
+  results = null;
+  renderDungeons();
+  window.scrollTo(0, 0);
+}
+
+function renderRun() {
+  const i = state.plan.findIndex(d => d.id === runDayId);
+  el("dungeonList").hidden = i >= 0;
+  el("run").hidden = i < 0;
+  if (i < 0) { el("run").innerHTML = ""; return; }
+  const day = state.plan[i];
+  el("run").innerHTML = `
+    <div class="run day" data-day="${i}">
+      <div class="run-top">
+        <button type="button" class="btn" onclick="closeRun()">${BACK_SVG}Back</button>
+        <button type="button" class="btn" id="lightBtn" onclick="toggleLight(${i})" aria-pressed="${day.light}">Light day: ${day.light ? "on" : "off"}</button>
+      </div>
+      <h2>${esc(dungeonName(day))}</h2>
+      <p class="day-label">${esc(day.name)}</p>
+      ${omenHtml(day)}
+      <div class="ex-list">${day.exercises.map((ex, k) => renderMonster(day, i, ex, k)).join("")}</div>
+      ${day.exercises.length ? "" : '<div class="card"><p class="muted">No monsters here yet. Add one below.</p></div>'}
+      <div class="run-actions">
+        <button type="button" class="btn" onclick="openLibrary('add', ${i})">+ Add monster</button>
+        <button type="button" class="btn danger" onclick="abandonRun(${i})">Abandon run</button>
+        <button type="button" class="btn primary clear" onclick="clearDungeon(${i})">Clear dungeon</button>
+      </div>
+    </div>`;
+}
+
+// Handlers read the exercise id from the card, so an id never ends up inside a script string
+function exIdOf(node) { return node.closest(".exercise").dataset.ex; }
+
+// Only scrolls if the card of the set you just logged has ended up off screen
+function keepInView(exId) {
+  const card = monsterCard(exId);
+  if (!card || el("run").offsetParent === null) return;
+  const r = card.getBoundingClientRect();
+  if (r.bottom <= 0 || r.top >= document.querySelector(".bottom").getBoundingClientRect().top) card.scrollIntoView({ block: "nearest" });
+}
+
+const fmtNum = n => n.toLocaleString("en-US");
+const PR_TAG = '<span class="pr">PR</span>';
+function hpLeft(m) { return Math.max(0, (m.health - m.damage) / m.health * 100); }
+function setNumberHtml(n, pr) { return (n + 1) + (pr ? PR_TAG : ""); }
+
+function renderMonster(day, i, ex, k) {
+  const rows = rowsFor(day, ex);
+  const m = monsterState(day, ex);
+  const done = rows.filter(s => s.done).length;
+  const last = lastSession(ex.name);
+  const hint = overloadHint(ex, last);
+  const isOpen = openCards.has(ex.id), planOpen = openPlans.has(ex.id);
+  const g = groupOf(ex.category);
+  const who = monsterIdentity(ex);
+  const target = `${ex.sets} \u00d7 ${targetText(ex)}${ex.rir ? " \u00b7 " + esc(ex.rir) : ""}`;
+  const hintTag = { weight: "add weight", reps: "make it harder", time: "go longer" }[ex.type];
+
+  return `
+    <div class="card exercise monster${m.boss ? " boss" : ""}${m.slain ? " slain" : ""}" data-ex="${esc(ex.id)}" data-name="${esc(ex.name)}">
+      <div class="ex-head">
+        <button type="button" class="handle" onpointerdown="dragStart(event,'ex',${i},${k})" aria-label="Drag to reorder ${esc(ex.name)}">${GRIP_SVG}</button>
+        <button type="button" class="ex-title" onclick="toggleCard(exIdOf(this))" aria-expanded="${isOpen}">
+          <span class="ex-name"><span class="foe-icon g-${g}">${m.boss ? bossSvg(who.family) : MONSTER_SVG[who.family]}</span><span class="foe-names"><span class="monster-name">${esc(who.name)}</span><strong>${esc(ex.name)}</strong></span></span>
+          <span class="ex-meta">${esc(ex.category)} &middot; ${target}${done ? ` &middot; ${done}/${rows.length} sets` : ""} <span class="ex-pr">${m.crits.some(Boolean) ? PR_TAG : ""}</span></span>
+          <span class="ex-last">${last ? "Last: " + esc(formatSets(last.sets)) : "No history yet"}${hint ? ` <span class="hint-tag">&middot;&nbsp;${hintTag}</span>` : ""}</span>
+        </button>
+        <button type="button" class="btn plan-toggle" onclick="togglePlan(exIdOf(this))" aria-expanded="${planOpen}">Plan</button>
+      </div>
+      <div class="hp-row">
+        <div class="hp" aria-hidden="true"><i style="width:${hpLeft(m)}%"></i></div>
+        <span class="hp-text">${fmtNum(m.damage)} / ${fmtNum(m.health)}</span>
+        <span class="stamp">${m.slain ? "SLAIN" : ""}</span>
+      </div>
+      ${isOpen ? renderSets(i, ex, rows, m.crits, last, hint) : ""}
+      ${planOpen ? renderPlanFields(i, ex) : ""}
+    </div>`;
+}
+
+function monsterCard(exId) { return [...document.querySelectorAll("#run .exercise")].find(c => c.dataset.ex === exId); }
+
+// Updates a card's health, SLAIN and PR marks in place, so a box being typed in keeps its focus
+function refreshCombat(i, id) {
+  const card = monsterCard(id), day = state.plan[i];
+  if (!card) return;
+  const m = monsterState(day, findEx(i, id));
+  card.classList.toggle("slain", m.slain);
+  card.querySelector(".hp > i").style.width = hpLeft(m) + "%";
+  card.querySelector(".hp-text").textContent = fmtNum(m.damage) + " / " + fmtNum(m.health);
+  card.querySelector(".stamp").textContent = m.slain ? "SLAIN" : "";
+  card.querySelector(".ex-pr").innerHTML = m.crits.some(Boolean) ? PR_TAG : "";
+  card.querySelectorAll(".set-n").forEach((node, n) => node.innerHTML = setNumberHtml(n, m.crits[n]));
+}
+
+// Effects for the set just ticked. CSS only; nothing waits for them.
+function hitEffects(exId, before, after, volume, crit) {
+  const card = monsterCard(exId);
+  if (!card) return;
+  // The card was just redrawn: start the bar where it was, so it animates down
+  const bar = card.querySelector(".hp > i");
+  bar.style.transition = "none";
+  bar.style.width = hpLeft(before) + "%";
+  void bar.offsetWidth;
+  bar.style.transition = "";
+  bar.style.width = hpLeft(after) + "%";
+
+  const float = document.createElement("span");
+  float.className = "dmg-float" + (crit ? " crit" : volume ? "" : " nil");
+  float.textContent = volume ? (crit ? "CRIT " : "") + fmtNum(volume) : crit ? "CRIT" : "+0";
+  float.addEventListener("animationend", () => float.remove());
+  setTimeout(() => float.remove(), 450); // in case the animation never runs
+  card.querySelector(".hp-row").append(float);
+
+  const effects = [crit && "shake", after.slain && !before.slain && "fx-slay"].filter(Boolean);
+  if (effects.length) {
+    card.classList.add(...effects);
+    // Taken off again, or they would replay when the tab is shown again
+    setTimeout(() => card.classList.remove(...effects), 400);
+  }
+}
+
+function renderSets(i, ex, rows, prs, last, hint) {
+  const setRows = rows.map((s, n) => {
+    const sug = suggestion(ex, n, last);
+    const box = (field, label, mode, placeholder, value) =>
+      `<input inputmode="${mode}" aria-label="Set ${n + 1} ${label}" placeholder="${esc(placeholder)}" value="${esc(value)}" oninput="${
+        field === "time" ? `updateTime(${i},exIdOf(this),${n},this.parentElement)` : `updateSet(${i},exIdOf(this),${n},'${field}',this.value)`}">`;
+    let inputs;
+    if (ex.type === "time") {
+      const t = parseTime(s.time), st = parseTime(sug.time);
+      inputs = box("time", "minutes", "numeric", st ? Math.floor(st / 60) : 0, t ? (Math.floor(t / 60) || "") : "") +
+        '<span class="x">m</span>' +
+        box("time", "seconds", "numeric", st ? String(st % 60).padStart(2, "0") : "sec", t ? String(t % 60).padStart(2, "0") : "") +
+        '<span class="x">s</span>';
+    } else if (ex.type === "reps") {
+      inputs = box("reps", "reps", "numeric", sug.reps || "reps", s.reps) + '<span class="x">reps</span>';
+    } else {
+      inputs = box("weight", "weight", "decimal", sug.weight || "lbs", s.weight) + '<span class="x">&times;</span>' +
+        box("reps", "reps", "numeric", sug.reps || "reps", s.reps);
+    }
+    return `
+      <div class="set-row${s.done ? " done" : ""}">
+        <span class="set-n">${setNumberHtml(n, prs[n])}</span>${inputs}
+        <button type="button" class="btn tick${s.done ? " on" : ""}" onclick="toggleDone(${i},exIdOf(this),${n})" aria-pressed="${s.done}" aria-label="Set ${n + 1} done">${CHECK_SVG}</button>
+        ${n >= ex.sets ? `<button type="button" class="btn danger remove-set" onclick="removeSetRow(${i},exIdOf(this),${n})" aria-label="Remove set ${n + 1}">&times;</button>` : ""}
+      </div>`;
+  }).join("");
+  return `
+      ${hint ? `<p class="hint">${esc(hint)}</p>` : ""}
+      ${setRows}
+      <button type="button" class="btn" onclick="addSetRow(${i},exIdOf(this))">+ Set</button>`;
+}
+
+function renderPlanFields(i, ex) {
+  const select = (cls, label, field, opts) =>
+    `<label class="${cls}">${label}<select data-field="${field}" onchange="updatePlan(${i},exIdOf(this),'${field}',this.value)">${opts}</select></label>`;
+  const types = Object.entries(TRACK_TYPES).map(([v, l]) => `<option value="${v}"${v === ex.type ? " selected" : ""}>${esc(l)}</option>`).join("");
+  const range = ex.type === "time"
+    ? select("w2", "Time from", "timeMin", timeOptions(ex.timeMin)) + select("w2", "Time to", "timeMax", timeOptions(ex.timeMax))
+    : select("w2", "Reps from", "repMin", options(range1to(50), ex.repMin)) + select("w2", "Reps to", "repMax", options(range1to(50), ex.repMax));
+  return `
+      <div class="plan-fields">
+        ${select("w3", "Tracks", "type", types)}
+        ${select("w3", "Effort", "rir", '<option value="">&mdash;</option>' + options(EFFORT_OPTIONS, ex.rir))}
+        ${select("w2", "Target sets", "sets", options(range1to(10), ex.sets))}${range}
+        <label class="notes">Notes<input data-field="notes" value="${esc(ex.notes)}" oninput="updateNotes(${i},exIdOf(this),this.value)"></label>
+        <div class="row-buttons">
+          <button type="button" class="btn" onclick="openLibrary('swap', ${i}, exIdOf(this))">Swap</button>
+          <button type="button" class="btn danger" onclick="deleteExercise(${i},exIdOf(this))">Remove</button>
+        </div>
+      </div>`;
+}
+
+function options(values, current) {
+  const all = values.map(String);
+  if (current !== "" && current != null && !all.includes(String(current))) all.push(String(current));
+  return all.map(v => `<option${v === String(current) ? " selected" : ""}>${esc(v)}</option>`).join("");
+}
+function range1to(b) { const out = []; for (let n = 1; n <= b; n++) out.push(n); return out; }
+function timeOptions(current) {
+  const all = TIME_OPTIONS.includes(current) ? TIME_OPTIONS : TIME_OPTIONS.concat(current).sort((a, b) => a - b);
+  return all.map(v => `<option value="${v}"${v === current ? " selected" : ""}>${fmtDur(v)}</option>`).join("");
+}
+
+function splitLabel(n) {
+  const entry = state.splits.days[n];
+  return `<span class="split-label">Split${entry ? " &middot; Week of " + esc(fmtDay(entry.weekStart)) : ""}</span>`;
+}
+
+// Preview rows opened on the dungeon cards ("dayId|exerciseId"); not saved
+const openPreviews = new Set();
+function togglePreview(key) {
+  if (!openPreviews.delete(key)) openPreviews.add(key);
+  renderDungeons();
+}
+const fmtShort = iso => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+function renderDungeonCard(day, i) {
+  // A preview of the workout: each foe's art, exercise and target, so a day can be read without entering it
+  const icons = day.exercises.map(e => {
+    const g = groupOf(e.category);
+    const key = day.id + "|" + e.id, open = openPreviews.has(key), last = open && lastSession(e.name);
+    return `<li><button type="button" class="foe-row" onclick="togglePreview('${esc(key)}')" aria-expanded="${open}">` +
+      `<span class="foe-icon g-${g}" data-group="${g}" aria-hidden="true">${familyArt(g)}</span>` +
+      `<span class="foe-ex">${esc(e.name)}</span><span class="foe-target">${e.sets} \u00d7 ${targetText(e)}</span></button>` +
+      (open ? `<p class="foe-last">${last ? `Last time (${esc(fmtShort(last.date))}): ${esc(formatSets(last.sets))}` : "No history yet"}</p>` : "") + `</li>`;
+  }).join("");
+  const manage = day.collapsed ? "" : `
+        <button type="button" class="btn wide" onclick="openLibrary('add', ${i})">+ Add monster</button>
+        <button type="button" class="btn" onclick="renameDay(${i})">Rename</button>
+        <button type="button" class="btn" onclick="duplicateDay(${i})">Copy</button>
+        <button type="button" class="btn danger" onclick="deleteDay(${i})">Delete</button>`;
+  return `
+    <div class="card dungeon-card day" data-day="${i}">
+      <div class="day-head">
+        <button type="button" class="handle" onpointerdown="dragStart(event,'day',${i})" aria-label="Drag to reorder ${esc(day.name)}">${GRIP_SVG}</button>
+        <button type="button" class="day-title" onclick="toggleDay(${i})" aria-expanded="${!day.collapsed}">
+          <span class="dungeon-name">${esc(dungeonName(day))}</span>
+          <span class="day-label">${esc(day.name)}</span>
+          ${day.split ? splitLabel(day.split) : ""}
+        </button>
+      </div>
+      <p class="foes"><span>${day.exercises.length === 1 ? "1 foe" : day.exercises.length + " foes"}</span>${day.exercises.length ? `<span class="foe-time" title="Estimated workout length">~${estimateMinutes(day)} min</span>` : ""}${day.light ? '<span class="light-badge">Light day</span>' : ""}</p>
+      ${icons ? `<ul class="foe-icons foe-preview" aria-label="Workout">${icons}</ul>` : ""}
+      ${omenHtml(day)}
+      <div class="day-actions">
+        <button type="button" class="btn primary wide" onclick="openRun(${i})">Enter dungeon</button>${manage}
+      </div>
+    </div>`;
+}
+
+function renderLibrary() {
+  const day = state.plan[lib.day];
+  const current = lib.mode === "swap" ? findEx(lib.day, lib.exId) : null;
+  el("sheetTitle").textContent = current ? "Swap " + current.name : "Add to " + day.name;
+  const addedCount = Object.keys(lib.added).length;
+  el("libDone").textContent = addedCount ? `Done (${addedCount} added)` : "Done";
+
+  const recent = current ? [] : recentNames();
+  const groups = (current && LIBRARY[current.category] ? ["Similar"] : []).concat(recent.length ? ["Recent"] : [], ["All"], GROUPS);
+  el("libChips").innerHTML = groups.map(g => {
+    const gc = GROUPS.includes(g) ? "g-" + g.toLowerCase() : "";
+    return `<button type="button" class="btn ${gc}${g === lib.group ? " on" : ""}" onclick="setLibGroup('${g}')">${gc ? '<i class="dot"></i>' : ""}${g === "Similar" ? "Alternatives" : g}</button>`;
+  }).join("");
+
+  const q = lib.query.trim().toLowerCase();
+  const inDay = new Set(day.exercises.map(e => e.name));
+  const item = n => {
+    const has = inDay.has(n);
+    const note = lib.added[n] ? "in day &middot; tap to undo" : has ? "in day" : "";
+    return `<button type="button" class="lib-item g-${groupOf(categoryOf(n))}${has ? " in" : ""}" data-name="${esc(n)}">` +
+      `<i class="dot"></i><span class="name">${esc(n)}</span>${note ? `<span class="note">${note}</span>` : ""}` +
+      `<span class="add">${has ? CHECK_SVG : PLUS_SVG}</span></button>`;
+  };
+
+  let html = "";
+  if (!q && lib.group === "Recent") {
+    html = `<h3>Recently trained</h3>${recent.map(item).join("")}`;
+  } else {
+    for (const cat in LIBRARY) {
+      if (!q) {
+        if (lib.group === "Similar" && cat !== current.category) continue;
+        if (GROUPS.includes(lib.group) && !cat.startsWith(lib.group)) continue;
+      }
+      const names = LIBRARY[cat].filter(n =>
+        (!q || n.toLowerCase().includes(q) || cat.toLowerCase().includes(q)) && !(current && n === current.name));
+      if (!names.length) continue;
+      html += `<h3 class="g-${groupOf(cat)}">${esc(cat)}</h3>${names.map(item).join("")}`;
+    }
+  }
+  el("libList").innerHTML = html || '<p class="muted">No exercises match. Try another group or search.</p>';
+}
+
+function setTab(name) {
+  for (const b of document.querySelectorAll("nav.tabs button")) {
+    const on = b.dataset.tab === name;
+    el("tab-" + b.dataset.tab).hidden = !on;
+    if (on) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
+  if (name === "dungeons") renderBackupNotice();
+  if (name === "hero") renderHero();
+  if (name === "quests") { ensureWeek(new Date()); renderQuests(); }
+  if (name === "chronicle") renderChronicle();
+  window.scrollTo(0, 0);
+}
+
+// ---------- Start-up ----------
+for (const t of document.querySelectorAll(".tab-ico")) t.outerHTML = pixelSvg(t.dataset.ico);
+for (const b of document.querySelectorAll("nav.tabs button")) b.addEventListener("click", () => setTab(b.dataset.tab));
+document.querySelector("footer").textContent = "Workout RPG - Version " + APP_VERSION;
+el("newDayName").addEventListener("keydown", e => { if (e.key === "Enter") addDay(); });
+el("libList").addEventListener("click", e => {
+  const item = e.target.closest(".lib-item");
+  if (item) pickFromLibrary(item.dataset.name);
+});
+addEventListener("keydown", e => { if (e.key === "Escape" && !el("sheet").hidden) closeLibrary(); });
+// Coming back to an app left open: a new week brings new bounties, a new day new omens
+let shownDay = todayStr();
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  if (timerId) tick(); // the rest may have run out while the phone was asleep
+  const rolled = ensureWeek(new Date());
+  if (!rolled && shownDay === todayStr()) return;
+  shownDay = todayStr();
+  renderDungeons();
+  if (!el("tab-quests").hidden) renderQuests();
+});
+ensureWeek(new Date());
+// A run that was open when the page was closed or reloaded opens again
+if (state.hero && state.plan.some(d => d.id === state.settings.openRun)) runDayId = state.settings.openRun;
+renderDungeons();
+renderRecovery();
+setTab("dungeons");
+renderFirstRun();
+</script>
+</body>
+</html>
