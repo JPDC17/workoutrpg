@@ -526,7 +526,7 @@
 </div>
 
 <script>
-const APP_VERSION = "1.6";
+const APP_VERSION = "1.7";
 const STORAGE_KEY = "workoutRpg";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -1379,12 +1379,26 @@ function loadState() {
 let state = loadState();
 
 function save() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (e) {
     toast("Could not save in this browser");
   }
 }
+
+// Ticking and typing save a moment later, so a long history isn't written out on every tap and keystroke.
+// A pending save is written at once when the page is hidden or closed, so nothing is lost.
+const SAVE_DELAY = 400;
+let saveTimer = null;
+function saveSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, SAVE_DELAY);
+}
+function flushSave() { if (saveTimer !== null) save(); }
+addEventListener("pagehide", flushSave);
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushSave(); });
 
 // ---------- History cache ----------
 // Everything worked out from the whole log is kept until the log changes, so a tick doesn't rescan years of workouts.
@@ -1638,7 +1652,7 @@ function updatePlan(i, id, field, value) {
 
 function updateNotes(i, id, value) {
   findEx(i, id).notes = value;
-  save(); // no re-render so typing isn't interrupted
+  saveSoon(); // no re-render so typing isn't interrupted
 }
 
 // Logging sets
@@ -1665,14 +1679,14 @@ function updateTime(i, id, n, row) {
   const total = Math.round((num(m.value) || 0) * 60 + (num(sec.value) || 0));
   const set = editableSets(i, id)[n];
   set.time = total > 0 ? String(total) : "";
-  save(); // no re-render so typing isn't interrupted
+  saveSoon(); // no re-render so typing isn't interrupted
   if (set.done) refreshCombat(i, id);
 }
 
 function updateSet(i, id, n, field, value) {
   const set = editableSets(i, id)[n];
   set[field] = value;
-  save(); // no re-render so typing isn't interrupted
+  saveSoon(); // no re-render so typing isn't interrupted
   if (set.done) refreshCombat(i, id); // only ticked sets deal damage
 }
 
@@ -1701,7 +1715,7 @@ function toggleDone(dayIndex, exId, n) {
   lastTick = set.done ? { dayId: day.id, at: Date.now() } : null;
   const resting = set.done && state.settings.autoRecovery;
   if (resting) countSwiftRest();
-  save(); renderDungeons(); keepInView(exId);
+  saveSoon(); renderDungeons(); keepInView(exId);
   if (set.done) {
     const after = monsterState(day, ex), crit = after.crits[n];
     // Sets beyond the target deal no damage

@@ -4,7 +4,7 @@ const { openApp } = require('./helpers');
 
 test('shell loads with version, four tabs and no errors', async () => {
   const { browser, page, errors } = await openApp();
-  assert.equal(await page.textContent('footer'), 'Workout RPG - Version 1.6');
+  assert.equal(await page.textContent('footer'), 'Workout RPG - Version 1.7');
   assert.deepEqual(await page.$$eval('nav.tabs button', b => b.map(x => x.dataset.tab)), ['dungeons', 'quests', 'hero', 'chronicle']);
   await page.click('nav.tabs [data-tab="hero"]');
   assert.ok(await page.isVisible('#tab-hero'));
@@ -47,7 +47,7 @@ test('cleanState defaults and repairs every field', async () => {
   const noGear = { weapon: null, helm: null, chest: null, gloves: null, boots: null, amulet: null, ring: null };
   for (const s of empty) {
     assert.deepEqual(s, {
-      version: '1.6', hero: null, plan: [], log: [], bodyweight: [], gold: 0, bonusXp: 0, inventory: [],
+      version: '1.7', hero: null, plan: [], log: [], bodyweight: [], gold: 0, bonusXp: 0, inventory: [],
       equipped: noGear,
       quests: { weekStart: '', bounties: [], missedDungeonWeeks: 0 },
       splits: { next: 1, days: { 1: null, 2: null, 3: null }, lastWeek: { 1: null, 2: null, 3: null } },
