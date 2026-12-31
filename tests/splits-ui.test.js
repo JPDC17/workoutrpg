@@ -284,9 +284,9 @@ test('a stored pick that is not in its slot is redrawn alone; the others and rer
   await browser.close();
 });
 
-test('footer reads Workout RPG - Version 1.5; no sideways scroll at 320px; buttons \u226544px', async () => {
+test('footer reads Workout RPG - Version 1.6; no sideways scroll at 320px; buttons \u226544px', async () => {
   const { browser, page, errors } = await open({ viewport: { width: 320, height: 640 } });
-  assert.equal(await page.textContent('footer'), 'Workout RPG - Version 1.5');
+  assert.equal(await page.textContent('footer'), 'Workout RPG - Version 1.6');
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   assert.ok(await fits());
   const boxes = await page.locator(`${card} button`).evaluateAll(bs => bs.map(b => b.getBoundingClientRect().toJSON()));
