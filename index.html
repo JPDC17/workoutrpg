@@ -526,7 +526,7 @@
 </div>
 
 <script>
-const APP_VERSION = "1.7";
+const APP_VERSION = "1.8";
 const STORAGE_KEY = "workoutRpg";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -1074,13 +1074,227 @@ function pixelPaths(rows, colours, colourOf) {
     return `<path fill="${colour}"${alpha ? ` fill-opacity="${alpha}"` : ""} d="${d}"/>`;
   }).join("");
 }
-const pxSvg = (cls, body) => `<svg class="px${cls}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
+const pxSvg = (cls, body, size = 16) => `<svg class="px${cls}" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" aria-hidden="true">${body}</svg>`;
 
 // A still sprite
 function pixelSvg(name) {
   if (pixelCache[name]) return pixelCache[name];
   const sprite = PIXEL_ART[name];
   return (pixelCache[name] = pxSvg("", pixelPaths(sprite.rows, PIXEL_PAL[sprite.pal])));
+}
+
+// Boss art (since 1.8): 32 x 32, each family's monster with a gold crown; drawn at 64 px on the boss card
+const BOSS_ART = {
+  brute: { pal: "push", rows: [
+    "..KK.......K...K...K........KK..",
+    ".KwwK.....KxK.KxK.KxK......KwwK.",
+    ".KwwK.....KeK.KeK.KeK......KwwK.",
+    "KwwwwKK...KeeKeeeKeeK....KKwwwwK",
+    "KwwwwwK...KxxxxxxxxxK....KwwwwwK",
+    ".KwwwwwKK.KedeereedeK..KKwwwwwK.",
+    ".KKwwwwwwKKKKKKKKKKKKKKwwwwwwKK.",
+    "...KwwwwKaaaaaaaaaaaaaaKwwwwK...",
+    "...KKKKKKaaaaaaaaaaaaaaKKKKKK...",
+    "....KKKaaaaaaaaaaaaaaaaaaKKK....",
+    "....KaKaaccaaaaaaaaaaaaaaKaK....",
+    "...KaaaaccccaaaaaaaaaaaaaaaaK...",
+    "...KaaaaeeeeaaaaaaaaaeeaaaaaK...",
+    "..KaaaaaeeeeaaaaaaaaeeeeaaaaaK..",
+    "..KaaaaaKeeeaaaaaaaaeeeKaaaaaK..",
+    "..KaaaaaaKeaaaaaaaaaaeKaaaaaaK..",
+    "..KaaaaaaaaaaaaaaaaaaaaaaaaaaK..",
+    "..KaaaaaaaaaaaaaaaaaaaaaaaaaaK..",
+    "..KbbaaaaaaaaKKKKKKaaaaaaaabbK..",
+    "..KbbbaaaaaKKKKKKKKKKaaaaabbbK..",
+    "..KbbbaaaaKKwwKKKKwwKKaaaabbbK..",
+    ".KKKbbbaaaKKwwKKKKwwKKaaabbbKKK.",
+    ".KKKbbbaaaaKKKKKKKKKKaaaabbbKKK.",
+    "KKKKbbbbbaaaaKeeeeKaaaabbbbbKKKK",
+    "KKKabbbbbaaaaKeaaeKaaaabbbbbaKKK",
+    "KaaaabbbbbbaaaKeeKaaabbbbbbaaaaK",
+    "KaaaabbbbbbbbbbbbbbbbbbbbbbaaaaK",
+    "KaaaaaabbbbbbbbbbbbbbbbbbaaaaaaK",
+    "KaaaaaaaKbbbbbbbbbbbbbbKaaaaaaaK",
+    "KKKaaaaKKKKbbbbbbbbbbKKKKaaaaKKK",
+    "KKKaaaaKKKKbbbbbbbbbbKKKKaaaaKKK",
+    ".KKKKKKKKKKKKKKKKKKKKKKKKKKKKKK."
+  ] },
+  wraith: { pal: "pull", rows: [
+    "...........K...K...K............",
+    "..........KxK.KxK.KxK...........",
+    "..........KeK.KeK.KeK...........",
+    "..........KeeKeeeKeeK...........",
+    "..........KxxxxxxxxxK...........",
+    "..........KedeereedeK...........",
+    "...........KKKKKKKKKK...........",
+    ".........KKcccaaaaaaaKK.........",
+    ".......KKcccccaaaaaaaaaKK.......",
+    ".....KKccccccaaaaaaaaaaaaKK.....",
+    ".....KcccccaaaaaaaaaaaaaaaK.....",
+    "...KKccccaaaaaaaaaaaaaaaaaaKK...",
+    "...KcccaaaaKKKKKKKKKKaaaaabbK...",
+    "..KccaaaaKKKKKKKKKKKKKKaaabbbK..",
+    "..KaaaaaaKKKKKKKKKKKKKKaaabbbK..",
+    ".KKKaaaKKKKKKKKKKKKKKKKKKaabbbK.",
+    ".KccaaaKKKeeKKKKKKKKeeKKKaabbbK.",
+    "KccaaaKKKKeeKKKKKKKKeeKKKKaabbbK",
+    "KaaaaaKKKKxxKKKKKKKKxxKKKKaabbbK",
+    "KaaaaaKKKKxxKKKKKKKKxxKKKKaabbbK",
+    "KaaaaaKKKKKKKKKKKKKKKKKKKKaabbbK",
+    "KaaaaaKKKKKKKKKKKKKKKKKKKKaabbbK",
+    "KaaaaabKKKKKKKKKKKKKKKKKKbaabbbK",
+    ".KaaaaabbKKKKKKKKKKKKKKbbaaabbK.",
+    "..KaaaaaabbKKKKKKKKKKbbaaaaaaK..",
+    "..KaaaaaabbbbbbbbbbbbbbaaaabbK..",
+    "..KcccaaaaaaaaaaaaaaaaaaaabbbK..",
+    "KaaaaaKKaaaabbKKaaaaKaaaaabbbK..",
+    "KaaaaK..KaaaaK..KaaaaK..KbbbbK..",
+    ".KaaK....KaaK....KaaK....KbbK...",
+    ".KaaK....KaaK....KaaK....KbbK...",
+    "..KK......KK......KK......KK...."
+  ] },
+  golem: { pal: "legs", rows: [
+    "...........K...K...K............",
+    "..........KxK.KxK.KxK...........",
+    "..........KeK.KeK.KeK...........",
+    "..........KeeKeeeKeeK...........",
+    "..........KxxxxxxxxxK...........",
+    "..........KedeereedeK...........",
+    ".........KKKKKKKKKKKKKK.........",
+    ".......KKuuusssssssssssKK.......",
+    ".......KuuuussssssssssssK.......",
+    ".....KKuuuussssssssssssssKK.....",
+    ".....KccuuusssssssssssssttK.....",
+    "....KcccussssssssssssssstttK....",
+    "....KsssssseKsssssseKssstttK....",
+    "....KssssseKKKsssseKKKsstttK....",
+    "....KsssssKKKKssssKKKKsstttK....",
+    "....KssssssKKssssssKKsssstttK...",
+    "....KsssssssssssssssssssssttK...",
+    "...KKKKssssssssssssssssssstttKK.",
+    "...KKKKsssKKKKKKKKKKKKsssttKKKK.",
+    ".KKaKKKKssKKKKKKKKKKKKssttKKKKKK",
+    ".KaacKKKesssssaaaassssssttKKbbbK",
+    "KaaaacKKsesssaaaaaasssssetKKbbbK",
+    "KaaaaaKKesssaaeeeeaasssettKKbbbK",
+    "KaaaaaKKsessaaeeeeaassstetKKbbbK",
+    "KKKabKKKsssssssaassssstettKKbbbK",
+    ".....KKKccssssssssssssstttKKK...",
+    "......KcccsssKsKKsKssssstttK....",
+    "......KsssssssK..KsssssstttK....",
+    ".....KKKsssssK....KsssssttKKK...",
+    "....KKKaaabKKK....KKKaaabbbKKK..",
+    "....KKKaaabKKK....KKKaaabbbKKK..",
+    ".....KKKKKKKK......KKKKKKKKKK..."
+  ] },
+  serpent: { pal: "core", rows: [
+    "....................K.K.K.......",
+    "...................KxKxKxK......",
+    "...................KeeeeeK......",
+    "...................KedrdeK......",
+    "...................KKKKKK.......",
+    ".................KKcccaaaKK.....",
+    ".................KccccaaaaK.....",
+    "...............KKcccccaaaaaKK...",
+    "...............KcccaeeaaaaaaK...",
+    "..............KccaaaeeaaaaaaaKK.",
+    "..............KaaaaaaaaaaaaaKKK.",
+    "...............KaaaaaaaaaaaKKKKK",
+    "...............KKaaaaaaaabKKwwwK",
+    ".................KKaKaaabbKwwwwK",
+    "...................KaaaabbbK..KK",
+    "....................KaaabbbK..KK",
+    ".......KKKKKK.......KaaabbbK....",
+    ".....KKcccaaaKK....KaaaabbbK....",
+    ".....KccccaaaaaKKKKaKaaabbbK....",
+    "...KKcccccaaaaaaaaaaaaabbbK.....",
+    "...KcccaacaaaaaaaaaaaaabbKK.....",
+    "..KccaaaKKKKaaaaaaaaaabbK.......",
+    "..KaaaaK....KaKKKKKKKKKKK.......",
+    "...KaaaaaaccKKKKKKKKKKKKK.......",
+    "...KKaaaaaccccaaaaaaaaaKKKK.....",
+    ".....KaaaaaccaaaaaaaaaaaKbbKK...",
+    "......KaKaaaaaaaaaaaaaaabbbbK...",
+    ".....KcccKKKKKKKKKKKKKbbbbbbbK..",
+    "...KKcccccKKKKKKKKKKKbbbbbbbK...",
+    "..KaaaaaaaaaaaaaaaaabbbbbbbKK...",
+    "...KKaaaaaaaaaaaaaaabbbbbKK.....",
+    ".....KKKKKKKKKKKKKKKKKKKK......."
+  ] },
+  hound: { pal: "cardio", rows: [
+    "..KK.......K...K...K........KK..",
+    ".KccK.....KxK.KxK.KxK......KccK.",
+    ".KccK.....KeK.KeK.KeK......KccK.",
+    "KccccKK...KeeKeeeKeeK....KKccccK",
+    "KbbbaaK...KxxxxxxxxxK....KaabbbK",
+    "KbbbaaaKK.KedeereedeK..KKaaabbbK",
+    "KbbbaaaaaKKKKKKKKKKKKKKaaaaabbbK",
+    ".KbbaaaaaaaaaaaaaaaaaaaaaaaabbK.",
+    ".KKKaaaaaaaaaaaaaaaaaaaaaaaaKKK.",
+    "..KaaaaaaaaaaaaaaaaaaaaaaaaaaK..",
+    "..KcccaaaaaaaaaaaaaaaaaaaacccK..",
+    ".KKKccaaaaaaaaaaaaaaaaaaaaccKKK.",
+    ".KaaaarrrrKaaaaaaaaaaKrrrraaaaK.",
+    "KaaaaarrrKKKaaaaaaaaKKKrrraaaaaK",
+    "KaaaaaaaKKKKaaaaaaaaKKKKaaaaaaaK",
+    ".KaaaaaaaKKaaaaaaaaaaKKaaaaaaaK.",
+    ".KaaaaaaaaaaaaaccccaaaaaaaaaaaK.",
+    "..KaaaaaaaaaacccccccaaaaaaaaaK..",
+    "..KbbaaaaaaaacccccccaaaaaaabbK..",
+    "...KbbbaaaaccccccccccaaaabbbK...",
+    "...KbbbaaaacccccccccccccbbbbK...",
+    "....KbbbaaccccccccccccccbbbK....",
+    "....KbbbaacccKKKKKKccccabbbK....",
+    ".....KbbbaccKKKKKKKKccabbbK.....",
+    ".....KbbbbwwKKccKKKKwwbbbbK.....",
+    "......KbbbbwKccccKKKwbbbbK......",
+    "......KbbbbbccccccccbbbbbK......",
+    ".......KbbbbbccccccbbbbbK.......",
+    ".......KKbbbbbbbbbbbbbbKK.......",
+    ".........KbbbbbbbbbbbbK.........",
+    ".........KKbbbbbbbbbbKK.........",
+    "...........KKKKKKKKKK..........."
+  ] },
+  shade: { pal: "custom", rows: [
+    "...........K...K...K............",
+    "..........KxK.KxK.KxK...........",
+    "..........KeK.KeK.KeK...........",
+    "..........KeeKeeeKeeK...........",
+    "..........KxxxxxxxxxK...........",
+    "..........KedeereedeK...........",
+    "...........KKKKKKKKK............",
+    "...........KKcccaaaKK...........",
+    ".........KKKccccaaaaaKK.........",
+    ".......KKcaKcccaaaaaaaaKK.......",
+    ".......KccaaaaaaaaaaaaaaK.......",
+    ".....KKccaaaaaaKKaaaaaaaaKK.....",
+    ".....KcccaaaaaaxeaaaaaaaaaK.....",
+    "....KccaaaaaaaaaaaaaaaaaaaaK....",
+    "....KaaaaaaxKaaaaaaxKaaaaaaK....",
+    "...KKKaaaaxxKKaaaaxxKKaaaaKKK...",
+    "...KccaaaaeeKKaaaaeeKKaaaabbK...",
+    "..KccaaaaaaeKaaaaaaeKaaaaabbbK..",
+    "..KaaaaaaaaaaaaaaaaaaaaaaabbbK..",
+    "..KaaaaaaaaaaaaaaaaaaaaaaabbbK..",
+    "..KaaaaaaaKKKKKKKKKKaaaaaabbbK..",
+    "..KaaaaaaaKKKKKKKKKKaaaaaabbbK..",
+    "..KaaaaaaaaKKKKKKKKaaaaaaabbbK..",
+    ".KKKaaaaaaaaaKKKKaaaaaaaaaabbbK.",
+    ".KccaaaaaaaaaaaaaaaaaaaaaaaabbK.",
+    ".KaaaabbbaaaaaaaaaaaaaabbbbbbbK.",
+    "..KaaabbbbbaaaaaaaaaabbbbbbbK...",
+    "...KaabbKKbbbbaaaabbbbKbbbbK....",
+    "...KKabK..KbbbbK..KbbbbK..KK....",
+    ".....KK....KbbK....KbbK...KK....",
+    "...........KbbK....KbbK.........",
+    "............KK......KK.........."
+  ] }
+};
+const BOSS_PAL = { r: "#A3241A", d: "#8A6420" }; // the crown's ruby and dark gold
+const BOSS_SVG = {};
+function bossSvg(family) {
+  const key = family.toLowerCase(), sprite = BOSS_ART[key];
+  return BOSS_SVG[key] || (BOSS_SVG[key] = pxSvg(" boss-art", pixelPaths(sprite.rows, { ...PIXEL_PAL[sprite.pal], ...BOSS_PAL }), 32));
 }
 
 // Worn gear: the helm, chest and weapon pixels of each hero take on the equipped item's rarity colour.
@@ -3623,7 +3837,7 @@ function renderMonster(day, i, ex, k) {
       <div class="ex-head">
         <button type="button" class="handle" onpointerdown="dragStart(event,'ex',${i},${k})" aria-label="Drag to reorder ${esc(ex.name)}">${GRIP_SVG}</button>
         <button type="button" class="ex-title" onclick="toggleCard(exIdOf(this))" aria-expanded="${isOpen}">
-          <span class="ex-name"><span class="foe-icon g-${g}">${MONSTER_SVG[who.family]}</span><span class="foe-names"><span class="monster-name">${esc(who.name)}</span><strong>${esc(ex.name)}</strong></span></span>
+          <span class="ex-name"><span class="foe-icon g-${g}">${m.boss ? bossSvg(who.family) : MONSTER_SVG[who.family]}</span><span class="foe-names"><span class="monster-name">${esc(who.name)}</span><strong>${esc(ex.name)}</strong></span></span>
           <span class="ex-meta">${esc(ex.category)} &middot; ${target}${done ? ` &middot; ${done}/${rows.length} sets` : ""} <span class="ex-pr">${m.crits.some(Boolean) ? PR_TAG : ""}</span></span>
           <span class="ex-last">${last ? "Last: " + esc(formatSets(last.sets)) : "No history yet"}${hint ? ` <span class="hint-tag">&middot;&nbsp;${hintTag}</span>` : ""}</span>
         </button>
